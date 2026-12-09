@@ -3,7 +3,7 @@ api/schemas/response_schemas.py
 Pydantic response models for all API endpoints.
 """
 from __future__ import annotations
-from typing import Optional
+
 from pydantic import BaseModel, Field
 
 
@@ -14,7 +14,7 @@ class DocumentChunkResponse(BaseModel):
     document_name: str
     chunk_index: int
     text: str
-    page_number: Optional[int]
+    page_number: int | None
     start_char: int
     end_char: int
     word_count: int
@@ -64,3 +64,54 @@ class HealthResponse(BaseModel):
     active_model: str
     qdrant_mode: str
     components_active: dict
+
+
+class StageScoresResponse(BaseModel):
+    """Per-stage retrieval scores for a candidate passage."""
+    bm25: float | None = None
+    semantic: float | None = None
+    rrf: float | None = None
+    rerank: float | None = None
+
+
+class RetrievedPassageResponse(BaseModel):
+    """A retrieved DocumentChunk paired with stage provenance scores."""
+    chunk: DocumentChunkResponse
+    score: float
+    rank: int
+    method: str
+    stage_scores: StageScoresResponse
+
+
+class RetrievalDiagnosticsResponse(BaseModel):
+    """Candidate and deduplication counts across retrieval stages."""
+    bm25_candidates: int
+    semantic_candidates: int
+    fused_candidates: int
+    deduplicated_removed: int
+    reranked_candidates: int
+
+
+class RetrievalSearchResponse(BaseModel):
+    """Response returned by POST /api/retrieval/search."""
+    query: str
+    mode: str
+    total_returned: int
+    diagnostics: RetrievalDiagnosticsResponse
+    passages: list[RetrievedPassageResponse]
+
+
+class RetrievalIndexResponse(BaseModel):
+    """Response returned after indexing stored document chunks."""
+    total_store_chunks: int
+    bm25_added: int
+    semantic_added: int
+    message: str
+
+
+class RetrievalStatsResponse(BaseModel):
+    """Current counts of indexed chunks across stores."""
+    store_documents: int
+    store_chunks: int
+    bm25_indexed_chunks: int
+    semantic_indexed_chunks: int

@@ -3,6 +3,9 @@ api/schemas/request_schemas.py
 Pydantic request models for all API endpoints.
 """
 from __future__ import annotations
+
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -11,3 +14,23 @@ class QueryRequest(BaseModel):
     query: str = Field(..., min_length=3, description="The user's question.")
     top_k: int = Field(default=10, ge=1, le=50, description="Number of passages to retrieve.")
     use_eval_model: bool = Field(default=False, description="Use evaluation-quality LLM.")
+
+
+class RetrievalSearchRequest(BaseModel):
+    """Request body for Phase 3 hybrid retrieval inspection."""
+    query: str = Field(..., min_length=2, description="Search query string.")
+    top_k: int = Field(default=5, ge=1, le=50, description="Final passages to return.")
+    candidate_k: int = Field(
+        default=15,
+        ge=1,
+        le=100,
+        description="Candidates per retriever prior to fusion/reranking.",
+    )
+    mode: Literal["hybrid", "bm25", "semantic"] = Field(
+        default="hybrid",
+        description="Retrieval mode: hybrid (BM25+BGE-M3+RRF), bm25 only, or semantic only.",
+    )
+    use_reranker: bool = Field(
+        default=True,
+        description="Apply BGE cross-encoder reranking to fused candidates.",
+    )

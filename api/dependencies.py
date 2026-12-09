@@ -11,8 +11,9 @@ Usage in routers:
     store: DocumentStore = Depends(get_document_store)
 """
 from __future__ import annotations
-from typing import Optional
-from src.document_processing.metadata_manager import ProcessedDocument, DocumentChunk
+
+from src.document_processing.metadata_manager import DocumentChunk, ProcessedDocument
+from src.retrieval.hybrid_retriever import HybridRetriever
 
 
 class InMemoryDocumentStore:
@@ -29,7 +30,7 @@ class InMemoryDocumentStore:
     def add_document(self, doc: ProcessedDocument) -> None:
         self._documents[doc.document_id] = doc
 
-    def get_document(self, document_id: str) -> Optional[ProcessedDocument]:
+    def get_document(self, document_id: str) -> ProcessedDocument | None:
         return self._documents.get(document_id)
 
     def list_documents(self) -> list[ProcessedDocument]:
@@ -56,8 +57,17 @@ class InMemoryDocumentStore:
 
 # Singleton store — lives for the duration of the server process
 _document_store = InMemoryDocumentStore()
+_hybrid_retriever: HybridRetriever | None = None
 
 
 def get_document_store() -> InMemoryDocumentStore:
     """FastAPI dependency that returns the shared document store."""
     return _document_store
+
+
+def get_hybrid_retriever() -> HybridRetriever:
+    """FastAPI dependency returning the shared HybridRetriever instance."""
+    global _hybrid_retriever
+    if _hybrid_retriever is None:
+        _hybrid_retriever = HybridRetriever()
+    return _hybrid_retriever

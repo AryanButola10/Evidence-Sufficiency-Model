@@ -17,6 +17,14 @@ python-multipart>=0.0.9       # Required for file uploads
 PyMuPDF>=1.24.0               # PDF text extraction (imports as fitz)
 
 # -----------------------------------------------------------
+# Phase 3 — Hybrid retrieval & reranking
+# -----------------------------------------------------------
+rank-bm25>=0.2.2              # Lexical BM25 retrieval
+qdrant-client>=1.9.0          # Vector database (in-memory & server modes)
+torch>=2.2.0                  # PyTorch with Apple Silicon MPS support
+sentence-transformers>=3.0.0  # BGE-M3 embeddings & BGE cross-encoder reranker
+
+# -----------------------------------------------------------
 # Configuration & environment
 # -----------------------------------------------------------
 pydantic>=2.7.0
