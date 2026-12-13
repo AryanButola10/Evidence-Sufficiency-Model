@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from src.document_processing.metadata_manager import DocumentChunk, ProcessedDocument
 from src.evidence_evaluation.evidence_evaluator import EvidenceEvaluator
+from src.evidence_sufficiency.esm_model import EvidenceSufficiencyModel
 from src.retrieval.hybrid_retriever import HybridRetriever
 
 
@@ -60,6 +61,7 @@ class InMemoryDocumentStore:
 _document_store = InMemoryDocumentStore()
 _hybrid_retriever: HybridRetriever | None = None
 _evidence_evaluator: EvidenceEvaluator | None = None
+_esm_model: EvidenceSufficiencyModel | None = None
 
 
 def get_document_store() -> InMemoryDocumentStore:
@@ -81,3 +83,11 @@ def get_evidence_evaluator() -> EvidenceEvaluator:
     if _evidence_evaluator is None:
         _evidence_evaluator = EvidenceEvaluator()
     return _evidence_evaluator
+
+
+def get_esm_model() -> EvidenceSufficiencyModel:
+    """FastAPI dependency returning the shared EvidenceSufficiencyModel instance."""
+    global _esm_model
+    if _esm_model is None:
+        _esm_model = EvidenceSufficiencyModel()
+    return _esm_model

@@ -173,3 +173,38 @@ class EvidenceEvaluateResponse(BaseModel):
     coverage_details: CoverageDetailsResponse
     conflicts: list[ContradictionConflictResponse]
     passage_scores: list[PassageEvidenceScoreResponse]
+
+
+class SignalContributionResponse(BaseModel):
+    signal: str
+    raw_value: float
+    effective_value: float
+    weight: float
+    contribution: float
+    enabled: bool
+
+
+class ESMAssessmentResponse(BaseModel):
+    summary: str
+    strengths: list[str]
+    weaknesses: list[str]
+    has_conflict: bool
+    conflict_override_applied: bool
+    uncovered_aspects: list[str]
+
+
+class ESMResultResponse(BaseModel):
+    query: str
+    sufficiency_score: float
+    confidence: float
+    recommended_action: str
+    strategy: str
+    disabled_signals: list[str]
+    signal_contributions: list[SignalContributionResponse]
+    assessment: ESMAssessmentResponse
+
+
+class SufficiencyEvaluateResponse(BaseModel):
+    """Response returned by POST /api/sufficiency/evaluate."""
+    esm: ESMResultResponse
+    evidence: EvidenceEvaluateResponse

@@ -23,7 +23,10 @@ logger = get_logger(__name__)
 
 
 def _clamp01(value: float) -> float:
-    return max(0.0, min(1.0, float(value)))
+    fval = float(value)
+    if not math.isfinite(fval):
+        return 0.0
+    return max(0.0, min(1.0, fval))
 
 
 def _cosine(a: list[float], b: list[float]) -> float:

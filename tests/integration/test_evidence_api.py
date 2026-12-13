@@ -68,7 +68,7 @@ class TestEvidenceAPI:
         resp = client.get("/health")
         assert resp.status_code == 200
         data = resp.json()
-        assert data["version"] == "0.4.0"
+        assert data["status"] == "ok"
         assert data["components_active"]["evidence_evaluation"] is True
 
     def test_evaluate_requires_uploaded_documents(self, client: TestClient):

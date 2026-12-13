@@ -43,3 +43,22 @@ class EvidenceEvaluateRequest(BaseModel):
     candidate_k: int = Field(default=15, ge=1, le=100, description="Candidates per retriever.")
     mode: Literal["hybrid", "bm25", "semantic"] = Field(default="hybrid")
     use_reranker: bool = Field(default=True)
+
+
+class SufficiencyEvaluateRequest(BaseModel):
+    """Request body for Phase 5 retrieval + evidence evaluation + ESM scoring."""
+    query: str = Field(..., min_length=2, description="Query to assess evidence sufficiency for.")
+    top_k: int = Field(default=5, ge=1, le=20)
+    candidate_k: int = Field(default=15, ge=1, le=100)
+    mode: Literal["hybrid", "bm25", "semantic"] = Field(default="hybrid")
+    use_reranker: bool = Field(default=True)
+    strategy: Literal["weighted_sum", "gated", "min_bottleneck"] | None = Field(
+        default=None,
+        description="Optional aggregation strategy override for comparison.",
+    )
+    disabled_signals: list[
+        Literal["relevance", "entailment", "contradiction", "source_reliability", "coverage"]
+    ] | None = Field(
+        default=None,
+        description="Optional signals to ablate during sufficiency scoring.",
+    )
