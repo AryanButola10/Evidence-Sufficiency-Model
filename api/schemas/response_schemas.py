@@ -115,3 +115,61 @@ class RetrievalStatsResponse(BaseModel):
     store_chunks: int
     bm25_indexed_chunks: int
     semantic_indexed_chunks: int
+
+
+class PassageEvidenceScoresDetail(BaseModel):
+    relevance: float
+    entailment: float
+    contradiction: float
+    source_reliability: float
+    coverage: float
+    nli_neutral: float
+
+
+class PassageEvidenceScoreResponse(BaseModel):
+    chunk_id: str
+    document_id: str
+    document_name: str
+    page_number: int | None
+    scores: PassageEvidenceScoresDetail
+    reliability_tier: str
+    reliability_reason: str
+    matched_aspects: list[str]
+
+
+class ContradictionConflictResponse(BaseModel):
+    chunk_id_a: str
+    chunk_id_b: str
+    contradiction_score: float
+    document_a: str
+    document_b: str
+    snippet_a: str
+    snippet_b: str
+
+
+class EvidenceSummaryResponse(BaseModel):
+    max_relevance: float
+    mean_relevance: float
+    max_entailment: float
+    mean_entailment: float
+    max_contradiction: float
+    mean_contradiction: float
+    mean_source_reliability: float
+    collective_coverage: float
+    conflict_count: int
+
+
+class CoverageDetailsResponse(BaseModel):
+    query_aspects: list[str]
+    covered_aspects: list[str]
+    uncovered_aspects: list[str]
+
+
+class EvidenceEvaluateResponse(BaseModel):
+    """Response returned by POST /api/evidence/evaluate."""
+    query: str
+    total_passages_evaluated: int
+    summary: EvidenceSummaryResponse
+    coverage_details: CoverageDetailsResponse
+    conflicts: list[ContradictionConflictResponse]
+    passage_scores: list[PassageEvidenceScoreResponse]

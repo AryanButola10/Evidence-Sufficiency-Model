@@ -13,6 +13,7 @@ Usage in routers:
 from __future__ import annotations
 
 from src.document_processing.metadata_manager import DocumentChunk, ProcessedDocument
+from src.evidence_evaluation.evidence_evaluator import EvidenceEvaluator
 from src.retrieval.hybrid_retriever import HybridRetriever
 
 
@@ -58,6 +59,7 @@ class InMemoryDocumentStore:
 # Singleton store — lives for the duration of the server process
 _document_store = InMemoryDocumentStore()
 _hybrid_retriever: HybridRetriever | None = None
+_evidence_evaluator: EvidenceEvaluator | None = None
 
 
 def get_document_store() -> InMemoryDocumentStore:
@@ -71,3 +73,11 @@ def get_hybrid_retriever() -> HybridRetriever:
     if _hybrid_retriever is None:
         _hybrid_retriever = HybridRetriever()
     return _hybrid_retriever
+
+
+def get_evidence_evaluator() -> EvidenceEvaluator:
+    """FastAPI dependency returning the shared EvidenceEvaluator instance."""
+    global _evidence_evaluator
+    if _evidence_evaluator is None:
+        _evidence_evaluator = EvidenceEvaluator()
+    return _evidence_evaluator

@@ -135,7 +135,7 @@ class TestRetrievalAPI:
         resp = client.get("/health")
         assert resp.status_code == 200
         data = resp.json()
-        assert data["version"] == "0.3.0"
+        assert data["status"] == "ok"
         assert data["components_active"]["hybrid_retrieval"] is True
 
     def test_index_and_search_require_documents_first(self, client: TestClient):

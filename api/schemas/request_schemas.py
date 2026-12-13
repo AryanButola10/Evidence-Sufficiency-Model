@@ -34,3 +34,12 @@ class RetrievalSearchRequest(BaseModel):
         default=True,
         description="Apply BGE cross-encoder reranking to fused candidates.",
     )
+
+
+class EvidenceEvaluateRequest(BaseModel):
+    """Request body for Phase 4 retrieval + five-dimensional evidence evaluation."""
+    query: str = Field(..., min_length=2, description="Query to retrieve and evaluate evidence for.")
+    top_k: int = Field(default=5, ge=1, le=20, description="Number of passages to evaluate.")
+    candidate_k: int = Field(default=15, ge=1, le=100, description="Candidates per retriever.")
+    mode: Literal["hybrid", "bm25", "semantic"] = Field(default="hybrid")
+    use_reranker: bool = Field(default=True)

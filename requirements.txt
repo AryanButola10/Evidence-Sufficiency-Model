@@ -25,6 +25,12 @@ torch>=2.2.0                  # PyTorch with Apple Silicon MPS support
 sentence-transformers>=3.0.0  # BGE-M3 embeddings & BGE cross-encoder reranker
 
 # -----------------------------------------------------------
+# Phase 4 — Evidence evaluation (DeBERTa-v3 NLI)
+# -----------------------------------------------------------
+sentencepiece>=0.2.0          # Required by DeBERTa-v3 tokenizer
+protobuf>=4.25.0              # Required by DeBERTa-v3 tokenizer serialization
+
+# -----------------------------------------------------------
 # Configuration & environment
 # -----------------------------------------------------------
 pydantic>=2.7.0
