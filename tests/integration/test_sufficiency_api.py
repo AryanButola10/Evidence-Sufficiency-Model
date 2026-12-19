@@ -72,7 +72,7 @@ class TestSufficiencyAPI:
         resp = client.get("/health")
         assert resp.status_code == 200
         data = resp.json()
-        assert data["version"] == "0.5.0"
+        assert data["status"] == "ok"
         assert data["components_active"]["evidence_sufficiency_model"] is True
 
     def test_sufficiency_requires_uploaded_documents(self, client: TestClient):

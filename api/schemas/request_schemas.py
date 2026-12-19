@@ -62,3 +62,22 @@ class SufficiencyEvaluateRequest(BaseModel):
         default=None,
         description="Optional signals to ablate during sufficiency scoring.",
     )
+
+
+class AdaptiveDecisionRequest(BaseModel):
+    """Request body for Phase 6 adaptive retrieval + sufficiency decision loop."""
+    query: str = Field(..., min_length=2, description="User query to resolve adaptively.")
+    max_iterations: int | None = Field(
+        default=None,
+        ge=1,
+        le=10,
+        description="Optional override for maximum retrieval iterations.",
+    )
+    top_k_per_iteration: int = Field(default=5, ge=1, le=20)
+    candidate_k: int = Field(default=15, ge=1, le=100)
+    mode: Literal["hybrid", "bm25", "semantic"] = Field(default="hybrid")
+    use_reranker: bool = Field(default=True)
+    strategy: Literal["weighted_sum", "gated", "min_bottleneck"] | None = Field(default=None)
+    disabled_signals: list[
+        Literal["relevance", "entailment", "contradiction", "source_reliability", "coverage"]
+    ] | None = Field(default=None)

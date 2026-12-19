@@ -208,3 +208,30 @@ class SufficiencyEvaluateResponse(BaseModel):
     """Response returned by POST /api/sufficiency/evaluate."""
     esm: ESMResultResponse
     evidence: EvidenceEvaluateResponse
+
+
+class DecisionStepResponse(BaseModel):
+    iteration: int
+    query_used: str
+    new_passages_count: int
+    total_pool_count: int
+    esm_score: float
+    confidence: float
+    esm_recommended_action: str
+    decision_taken: str
+    reason: str
+    uncovered_aspects: list[str]
+    has_conflict: bool
+
+
+class AdaptiveDecisionResponse(BaseModel):
+    """Response returned by POST /api/decision/run."""
+    original_query: str
+    final_decision: str
+    stop_reason: str
+    iterations_executed: int
+    total_selected_passages: int
+    final_esm: ESMResultResponse
+    final_evaluation: EvidenceEvaluateResponse
+    selected_passages: list[RetrievedPassageResponse]
+    decision_trace: list[DecisionStepResponse]
