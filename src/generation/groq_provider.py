@@ -20,9 +20,8 @@ Setup:
 from __future__ import annotations
 
 import time
-from typing import Optional
 
-from groq import Groq, APIError, APIConnectionError
+from groq import APIConnectionError, APIError, Groq
 
 from config import get_logger, settings
 from src.generation.llm_provider import LLMProvider, LLMResponse
@@ -39,8 +38,8 @@ class GroqProvider(LLMProvider):
 
     def __init__(
         self,
-        model: Optional[str] = None,
-        api_key: Optional[str] = None,
+        model: str | None = None,
+        api_key: str | None = None,
     ) -> None:
         """
         Initialize the Groq provider.
@@ -78,7 +77,7 @@ class GroqProvider(LLMProvider):
     def generate(
         self,
         prompt: str,
-        system_prompt: Optional[str] = None,
+        system_prompt: str | None = None,
         temperature: float = 0.1,
         max_tokens: int = 1024,
         **kwargs,

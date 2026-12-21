@@ -72,7 +72,7 @@ class TestDecisionAPI:
         resp = client.get("/health")
         assert resp.status_code == 200
         data = resp.json()
-        assert data["version"] == "0.6.0"
+        assert data["status"] == "ok"
         assert data["components_active"]["adaptive_decision"] is True
 
     def test_decision_requires_uploaded_documents(self, client: TestClient):

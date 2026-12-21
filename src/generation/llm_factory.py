@@ -51,8 +51,8 @@ class LLMFactory:
         """
         # Import here to avoid circular imports and expensive model loading
         # until the provider is actually needed
-        from src.generation.ollama_provider import OllamaProvider
         from src.generation.groq_provider import GroqProvider
+        from src.generation.ollama_provider import OllamaProvider
 
         resolved_provider = provider or settings.llm_provider
 
@@ -83,8 +83,8 @@ class LLMFactory:
         During Phase 10 experiments, this returns a higher-quality
         model (llama3.1:8b for Ollama, llama-3.3-70b for Groq).
         """
-        from src.generation.ollama_provider import OllamaProvider
         from src.generation.groq_provider import GroqProvider
+        from src.generation.ollama_provider import OllamaProvider
 
         if settings.llm_provider == "ollama":
             # Use the evaluation model (larger, slower, higher quality)

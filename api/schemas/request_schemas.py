@@ -10,9 +10,17 @@ from pydantic import BaseModel, Field
 
 
 class QueryRequest(BaseModel):
-    """Request body for the query endpoint (Phase 7+)."""
+    """Request body for the Phase 7 end-to-end grounded query endpoint."""
     query: str = Field(..., min_length=3, description="The user's question.")
-    top_k: int = Field(default=10, ge=1, le=50, description="Number of passages to retrieve.")
+    top_k: int = Field(default=5, ge=1, le=20, description="Passages per retrieval pass.")
+    candidate_k: int = Field(default=15, ge=1, le=100)
+    max_iterations: int | None = Field(default=None, ge=1, le=10)
+    mode: Literal["hybrid", "bm25", "semantic"] = Field(default="hybrid")
+    use_reranker: bool = Field(default=True)
+    strategy: Literal["weighted_sum", "gated", "min_bottleneck"] | None = Field(default=None)
+    disabled_signals: list[
+        Literal["relevance", "entailment", "contradiction", "source_reliability", "coverage"]
+    ] | None = Field(default=None)
     use_eval_model: bool = Field(default=False, description="Use evaluation-quality LLM.")
 
 

@@ -16,6 +16,7 @@ from src.decision.models import AdaptiveDecisionConfig
 from src.document_processing.metadata_manager import DocumentChunk, ProcessedDocument
 from src.evidence_evaluation.evidence_evaluator import EvidenceEvaluator
 from src.evidence_sufficiency.esm_model import EvidenceSufficiencyModel
+from src.generation.answer_generator import AnswerGenerator
 from src.orchestration.pipeline import AdaptiveRAGPipeline
 from src.retrieval.hybrid_retriever import HybridRetriever
 
@@ -65,6 +66,7 @@ _hybrid_retriever: HybridRetriever | None = None
 _evidence_evaluator: EvidenceEvaluator | None = None
 _esm_model: EvidenceSufficiencyModel | None = None
 _adaptive_config: AdaptiveDecisionConfig | None = None
+_answer_generator: AnswerGenerator | None = None
 
 
 def get_document_store() -> InMemoryDocumentStore:
@@ -96,6 +98,14 @@ def get_esm_model() -> EvidenceSufficiencyModel:
     return _esm_model
 
 
+def get_answer_generator() -> AnswerGenerator:
+    """FastAPI dependency returning the shared AnswerGenerator instance."""
+    global _answer_generator
+    if _answer_generator is None:
+        _answer_generator = AnswerGenerator()
+    return _answer_generator
+
+
 def get_adaptive_pipeline() -> AdaptiveRAGPipeline:
     """FastAPI dependency building an AdaptiveRAGPipeline from shared components."""
     global _adaptive_config
@@ -106,4 +116,5 @@ def get_adaptive_pipeline() -> AdaptiveRAGPipeline:
         evaluator=get_evidence_evaluator(),
         esm_model=get_esm_model(),
         decision_config=_adaptive_config,
+        answer_generator=get_answer_generator(),
     )

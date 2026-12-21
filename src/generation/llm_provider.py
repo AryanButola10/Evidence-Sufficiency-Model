@@ -23,7 +23,6 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Optional
 
 
 @dataclass
@@ -38,11 +37,11 @@ class LLMResponse:
     content: str                        # The generated text
     model: str                          # Model name that generated it
     provider: str                       # "ollama" or "groq"
-    prompt_tokens: Optional[int] = None
-    completion_tokens: Optional[int] = None
-    total_tokens: Optional[int] = None
-    finish_reason: Optional[str] = None  # "stop", "length", etc.
-    raw_response: Optional[dict] = field(default=None, repr=False)
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    total_tokens: int | None = None
+    finish_reason: str | None = None  # "stop", "length", etc.
+    raw_response: dict | None = field(default=None, repr=False)
 
     @property
     def total_tokens_used(self) -> int:
@@ -63,7 +62,7 @@ class LLMProvider(ABC):
     def generate(
         self,
         prompt: str,
-        system_prompt: Optional[str] = None,
+        system_prompt: str | None = None,
         temperature: float = 0.1,
         max_tokens: int = 1024,
         **kwargs,

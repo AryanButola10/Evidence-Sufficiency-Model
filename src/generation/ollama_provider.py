@@ -21,7 +21,6 @@ Before using this provider:
 from __future__ import annotations
 
 import time
-from typing import Optional
 
 import ollama
 from ollama import ResponseError
@@ -42,8 +41,8 @@ class OllamaProvider(LLMProvider):
 
     def __init__(
         self,
-        model: Optional[str] = None,
-        base_url: Optional[str] = None,
+        model: str | None = None,
+        base_url: str | None = None,
     ) -> None:
         """
         Initialize the Ollama provider.
@@ -72,7 +71,7 @@ class OllamaProvider(LLMProvider):
     def generate(
         self,
         prompt: str,
-        system_prompt: Optional[str] = None,
+        system_prompt: str | None = None,
         temperature: float = 0.1,
         max_tokens: int = 1024,
         **kwargs,

@@ -13,6 +13,7 @@ decision logging — while preserving LangGraph-compatible StateGraph nodes.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, TypedDict
 
 from config import get_logger
@@ -27,6 +28,8 @@ from src.evidence_evaluation.evidence_evaluator import EvidenceEvaluator
 from src.evidence_evaluation.models import EvidenceEvaluationResult
 from src.evidence_sufficiency.esm_model import EvidenceSufficiencyModel
 from src.evidence_sufficiency.models import ESMResult, RecommendedAction
+from src.generation.answer_generator import AnswerGenerator
+from src.generation.models import GeneratedAnswer
 from src.retrieval.hybrid_retriever import HybridRetriever, RetrievalMode
 from src.retrieval.models import RetrievedPassage
 
@@ -53,12 +56,25 @@ class PipelineState(TypedDict):
     decision_trace: list[DecisionStepRecord]
 
 
+@dataclass
+class EndToEndRAGResult:
+    """Combined Phases 3-7 output pairing adaptive decision with grounded answer."""
+
+    decision_result: AdaptiveDecisionResult
+    answer: GeneratedAnswer
+
+    def to_dict(self) -> dict:
+        return {
+            **self.decision_result.to_dict(),
+            "answer": self.answer.to_dict(),
+        }
+
+
 class AdaptiveRAGPipeline:
     """
-    End-to-end adaptive evidence acquisition pipeline (Phases 3 -> 4 -> 5 -> 6).
+    End-to-end adaptive RAG pipeline (Phases 3 -> 4 -> 5 -> 6 -> 7).
 
-    Ready for Phase 7 (Answer Generation) and Phase 8 (Claim Verification)
-    to attach right after `final_decision == "ANSWER"`.
+    Ready for Phase 8 (Claim Verification & Provenance) after `answer`.
     """
 
     def __init__(
@@ -68,12 +84,14 @@ class AdaptiveRAGPipeline:
         esm_model: EvidenceSufficiencyModel | None = None,
         decision_config: AdaptiveDecisionConfig | None = None,
         reformulator: TargetedQueryReformulator | None = None,
+        answer_generator: AnswerGenerator | None = None,
     ) -> None:
         self.retriever = retriever or HybridRetriever()
         self.evaluator = evaluator or EvidenceEvaluator()
         self.esm_model = esm_model or EvidenceSufficiencyModel()
         self.decision_config = decision_config or AdaptiveDecisionConfig()
         self.reformulator = reformulator or TargetedQueryReformulator()
+        self.answer_generator = answer_generator or AnswerGenerator()
         self.decision_engine = AdaptiveDecisionEngine(
             retriever=self.retriever,
             evaluator=self.evaluator,
@@ -248,3 +266,20 @@ class AdaptiveRAGPipeline:
             final_esm=final_esm,
             decision_trace=final_state["decision_trace"],
         )
+
+    def run_with_generation(
+        self,
+        query: str,
+        mode: RetrievalMode = "hybrid",
+        use_reranker: bool = True,
+        use_langgraph: bool = False,
+    ) -> EndToEndRAGResult:
+        """Run adaptive decision (Phases 3-6) followed by grounded generation (Phase 7)."""
+        decision_result = self.run(
+            query=query,
+            mode=mode,
+            use_reranker=use_reranker,
+            use_langgraph=use_langgraph,
+        )
+        answer = self.answer_generator.generate_from_decision(decision_result)
+        return EndToEndRAGResult(decision_result=decision_result, answer=answer)

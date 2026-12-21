@@ -235,3 +235,30 @@ class AdaptiveDecisionResponse(BaseModel):
     final_evaluation: EvidenceEvaluateResponse
     selected_passages: list[RetrievedPassageResponse]
     decision_trace: list[DecisionStepResponse]
+
+
+class CitationRefResponse(BaseModel):
+    citation_id: int
+    chunk_id: str
+    document_id: str
+    document_name: str
+    page_number: int | None
+    snippet: str
+
+
+class GeneratedAnswerResponse(BaseModel):
+    query: str
+    decision: str
+    answer_text: str
+    abstained: bool
+    cited_sources: list[CitationRefResponse]
+    available_sources: list[CitationRefResponse]
+    invalid_citation_ids: list[int]
+    llm_provider: str | None = None
+    model: str | None = None
+    total_tokens: int = 0
+
+
+class QueryResponse(AdaptiveDecisionResponse):
+    """Response returned by POST /api/query (Phases 3-7)."""
+    answer: GeneratedAnswerResponse
