@@ -89,3 +89,26 @@ class TestEvidenceEvaluator:
         assert result.collective_coverage == pytest.approx(1.0)
         serialized = result.to_dict()
         assert serialized["summary"]["conflict_count"] == 1
+
+    def test_collective_multihop_entailment_boosts_max_entailment(self):
+        class _MultiHopNLI(BaseNLIBackend):
+            def predict_pairs(self, pairs: list[tuple[str, str]]) -> list[NLIProbs]:
+                out = []
+                for premise, _ in pairs:
+                    if "Christopher Nolan" in premise and "British" in premise:
+                        out.append(NLIProbs(0.95, 0.04, 0.01))
+                    else:
+                        out.append(NLIProbs(0.05, 0.90, 0.05))
+                return out
+
+        evaluator = EvidenceEvaluator(nli_backend=_MultiHopNLI())
+        p1 = _passage(
+            "hop1", "Inception is a film; Christopher Nolan served as its director.", 0.85, 0.80, {}
+        )
+        p2 = _passage("hop2", "Christopher Nolan holds British nationality.", 0.82, 0.78, {})
+
+        result = evaluator.evaluate("What nationality was the director of Inception?", [p1, p2])
+        # Individual passages scored 0.05, but combined multi-hop passages reached 0.95
+        assert result.passage_scores[0].entailment == pytest.approx(0.05)
+        assert result.max_entailment == pytest.approx(0.95)
+        assert result.collective_coverage == pytest.approx(1.0)

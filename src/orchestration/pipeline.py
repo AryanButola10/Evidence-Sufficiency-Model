@@ -32,6 +32,9 @@ from src.generation.answer_generator import AnswerGenerator
 from src.generation.models import GeneratedAnswer
 from src.retrieval.hybrid_retriever import HybridRetriever, RetrievalMode
 from src.retrieval.models import RetrievedPassage
+from src.verification.claim_verifier import ClaimVerifier
+from src.verification.models import VerificationResult
+from src.verification.provenance_mapper import ProvenanceMapper
 
 logger = get_logger(__name__)
 
@@ -58,23 +61,23 @@ class PipelineState(TypedDict):
 
 @dataclass
 class EndToEndRAGResult:
-    """Combined Phases 3-7 output pairing adaptive decision with grounded answer."""
+    """Combined Phases 3-8 output pairing decision, grounded answer, and verification."""
 
     decision_result: AdaptiveDecisionResult
     answer: GeneratedAnswer
+    verification: VerificationResult | None = None
 
     def to_dict(self) -> dict:
         return {
             **self.decision_result.to_dict(),
             "answer": self.answer.to_dict(),
+            "verification": self.verification.to_dict() if self.verification else None,
         }
 
 
 class AdaptiveRAGPipeline:
     """
-    End-to-end adaptive RAG pipeline (Phases 3 -> 4 -> 5 -> 6 -> 7).
-
-    Ready for Phase 8 (Claim Verification & Provenance) after `answer`.
+    End-to-end adaptive RAG pipeline (Phases 3 -> 4 -> 5 -> 6 -> 7 -> 8).
     """
 
     def __init__(
@@ -85,6 +88,7 @@ class AdaptiveRAGPipeline:
         decision_config: AdaptiveDecisionConfig | None = None,
         reformulator: TargetedQueryReformulator | None = None,
         answer_generator: AnswerGenerator | None = None,
+        provenance_mapper: ProvenanceMapper | None = None,
     ) -> None:
         self.retriever = retriever or HybridRetriever()
         self.evaluator = evaluator or EvidenceEvaluator()
@@ -92,6 +96,9 @@ class AdaptiveRAGPipeline:
         self.decision_config = decision_config or AdaptiveDecisionConfig()
         self.reformulator = reformulator or TargetedQueryReformulator()
         self.answer_generator = answer_generator or AnswerGenerator()
+        self.provenance_mapper = provenance_mapper or ProvenanceMapper(
+            claim_verifier=ClaimVerifier(nli_backend=self.evaluator.nli_backend)
+        )
         self.decision_engine = AdaptiveDecisionEngine(
             retriever=self.retriever,
             evaluator=self.evaluator,
@@ -273,8 +280,12 @@ class AdaptiveRAGPipeline:
         mode: RetrievalMode = "hybrid",
         use_reranker: bool = True,
         use_langgraph: bool = False,
+        verify: bool = True,
     ) -> EndToEndRAGResult:
-        """Run adaptive decision (Phases 3-6) followed by grounded generation (Phase 7)."""
+        """
+        Run adaptive decision (Phases 3-6), grounded generation (Phase 7),
+        and optional claim-level verification + provenance (Phase 8).
+        """
         decision_result = self.run(
             query=query,
             mode=mode,
@@ -282,4 +293,13 @@ class AdaptiveRAGPipeline:
             use_langgraph=use_langgraph,
         )
         answer = self.answer_generator.generate_from_decision(decision_result)
-        return EndToEndRAGResult(decision_result=decision_result, answer=answer)
+        verification = (
+            self.provenance_mapper.verify_answer(answer, decision_result.selected_passages)
+            if verify
+            else None
+        )
+        return EndToEndRAGResult(
+            decision_result=decision_result,
+            answer=answer,
+            verification=verification,
+        )

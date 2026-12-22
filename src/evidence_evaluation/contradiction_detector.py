@@ -15,6 +15,8 @@ pairs), keeping latency fast on Apple Silicon M4.
 """
 from __future__ import annotations
 
+import re
+
 from config import get_logger
 from src.evidence_evaluation.models import ContradictionConflict, NLIProbs
 from src.evidence_evaluation.nli_backend import BaseNLIBackend, DeBERTaNLIBackend
@@ -22,16 +24,35 @@ from src.retrieval.models import RetrievedPassage
 
 logger = get_logger(__name__)
 
+_TOKEN_RE = re.compile(r"[a-z0-9]+")
+_STOPWORDS = frozenset(
+    {
+        "a", "an", "and", "are", "as", "at", "be", "been", "being", "by", "did",
+        "do", "does", "for", "from", "had", "has", "have", "he", "her", "his",
+        "in", "into", "is", "it", "its", "of", "on", "or", "she", "that", "the",
+        "their", "there", "these", "they", "this", "those", "to", "was", "were",
+        "which", "who", "whom", "with",
+    }
+)
+
+
+def _content_tokens(text: str) -> set[str]:
+    return {
+        tok
+        for tok in _TOKEN_RE.findall(text.lower())
+        if len(tok) >= 2 and tok not in _STOPWORDS
+    }
+
 
 class ContradictionDetector:
     """
     Pairwise NLI contradiction detector across retrieved passages.
 
     By default (`include_query_contradiction=False`), contradiction is measured
-    strictly between retrieved declarative passages (p_i vs p_j). Query-level
-    NLI contradiction against raw interrogative questions is excluded by default
-    because MNLI-trained models (like DeBERTa-v3) often assign high contradiction
-    scores when pairing a declarative passage with an interrogative question.
+    strictly between retrieved declarative passages (p_i vs p_j). Pairs that share
+    zero non-stopword content tokens (`min_shared_tokens=1`) or include very low
+    relevance distractors (`min_passage_relevance=0.25`) are skipped to avoid
+    MNLI false-positive contradictions across unrelated topics/years.
     """
 
     def __init__(
@@ -40,21 +61,28 @@ class ContradictionDetector:
         conflict_threshold: float = 0.50,
         max_passages: int = 5,
         include_query_contradiction: bool = False,
+        min_shared_tokens: int = 1,
+        min_passage_relevance: float = 0.25,
     ) -> None:
         if not 0.0 <= conflict_threshold <= 1.0:
             raise ValueError("conflict_threshold must be in [0.0, 1.0].")
         if max_passages < 1:
             raise ValueError("max_passages must be >= 1.")
+        if min_shared_tokens < 0:
+            raise ValueError("min_shared_tokens must be >= 0.")
         self.nli_backend: BaseNLIBackend = nli_backend or DeBERTaNLIBackend()
         self.conflict_threshold = conflict_threshold
         self.max_passages = max_passages
         self.include_query_contradiction = include_query_contradiction
+        self.min_shared_tokens = min_shared_tokens
+        self.min_passage_relevance = min_passage_relevance
 
     def detect(
         self,
         query: str,
         passages: list[RetrievedPassage],
         query_nli_probs: list[NLIProbs] | None = None,
+        relevance_scores: list[float] | None = None,
     ) -> tuple[list[float], list[ContradictionConflict]]:
         """
         Compute per-passage contradiction scores and record pairwise conflicts.
@@ -79,14 +107,25 @@ class ContradictionDetector:
         if checked_count < 2:
             return per_passage, []
 
-        # Build both directions (i -> j and j -> i) for symmetric conflict assessment
+        token_sets = [_content_tokens(p.chunk.text) for p in passages[:checked_count]]
+
+        # Build both directions (i -> j and j -> i) for topically overlapping pairs
         index_pairs: list[tuple[int, int]] = []
         text_pairs: list[tuple[str, str]] = []
         for i in range(checked_count):
+            if relevance_scores is not None and relevance_scores[i] < self.min_passage_relevance:
+                continue
             for j in range(i + 1, checked_count):
+                if relevance_scores is not None and relevance_scores[j] < self.min_passage_relevance:
+                    continue
+                if len(token_sets[i] & token_sets[j]) < self.min_shared_tokens:
+                    continue
                 index_pairs.append((i, j))
                 text_pairs.append((passages[i].chunk.text, passages[j].chunk.text))
                 text_pairs.append((passages[j].chunk.text, passages[i].chunk.text))
+
+        if not text_pairs:
+            return per_passage, []
 
         nli_outputs = self.nli_backend.predict_pairs(text_pairs)
 

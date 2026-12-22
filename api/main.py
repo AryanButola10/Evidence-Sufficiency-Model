@@ -52,7 +52,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 model=settings.ollama_dev_model if settings.llm_provider == "ollama"
                 else settings.groq_model)
     logger.info("API: http://{host}:{port}", host=settings.api_host, port=settings.api_port)
-    logger.info("Phase: 7 — Grounded Answer Generation active")
+    logger.info("Phase: 8 — Claim-Level Verification & Provenance active")
 
     # Validate LLM config (raises ValueError if misconfigured)
     try:
@@ -121,8 +121,8 @@ async def health_check() -> dict:
     """
     return {
         "status": "ok",
-        "version": "0.7.0",
-        "phase": "Phase 7 — Grounded Answer Generation",
+        "version": "0.8.0",
+        "phase": "Phase 8 — Claim-Level Verification & Provenance",
         "llm_provider": settings.llm_provider,
         "active_model": (
             settings.ollama_dev_model
@@ -137,7 +137,7 @@ async def health_check() -> dict:
             "evidence_sufficiency_model": True,     # Phase 5 ✅
             "adaptive_decision": True,              # Phase 6 ✅
             "answer_generation": True,              # Phase 7 ✅
-            "claim_verification": False,            # Phase 8
+            "claim_verification": True,             # Phase 8 ✅
         },
     }
 
@@ -159,7 +159,15 @@ async def root() -> dict:
 # ----------------------------------------------------------------
 # Router Registration
 # ----------------------------------------------------------------
-from api.routers import decision, documents, evidence, query, retrieval, sufficiency  # noqa: E402
+from api.routers import (  # noqa: E402
+    decision,
+    documents,
+    evidence,
+    query,
+    retrieval,
+    sufficiency,
+    verification,
+)
 
 app.include_router(
     documents.router,
@@ -191,8 +199,12 @@ app.include_router(
     prefix="/api/query",
     tags=["Query"],
 )
-# Phase 8+ routers added as phases are completed:
-# app.include_router(query.router,      prefix="/api/query",      tags=["Query"])
+app.include_router(
+    verification.router,
+    prefix="/api/verification",
+    tags=["Claim Verification"],
+)
+# Phase 9+ routers added as phases are completed:
 # app.include_router(evaluation.router, prefix="/api/evaluation", tags=["Evaluation"])
 
 

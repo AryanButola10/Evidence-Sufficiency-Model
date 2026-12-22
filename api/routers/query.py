@@ -19,6 +19,7 @@ from api.dependencies import (
     get_esm_model,
     get_evidence_evaluator,
     get_hybrid_retriever,
+    get_provenance_mapper,
 )
 from api.routers._shared import resolve_esm_override, sync_retriever_with_store
 from api.schemas.request_schemas import QueryRequest
@@ -29,6 +30,7 @@ from src.evidence_sufficiency.esm_model import EvidenceSufficiencyModel
 from src.generation.answer_generator import AnswerGenerator
 from src.orchestration.pipeline import AdaptiveRAGPipeline
 from src.retrieval.hybrid_retriever import HybridRetriever
+from src.verification.provenance_mapper import ProvenanceMapper
 
 router = APIRouter()
 
@@ -50,6 +52,7 @@ async def query_rag(
     evaluator: EvidenceEvaluator = Depends(get_evidence_evaluator),
     esm_model: EvidenceSufficiencyModel = Depends(get_esm_model),
     answer_generator: AnswerGenerator = Depends(get_answer_generator),
+    provenance_mapper: ProvenanceMapper = Depends(get_provenance_mapper),
 ) -> QueryResponse:
     sync_retriever_with_store(store=store, retriever=retriever, mode=request.mode)
     active_esm = resolve_esm_override(
@@ -84,11 +87,13 @@ async def query_rag(
             esm_model=active_esm,
             decision_config=decision_cfg,
             answer_generator=active_generator,
+            provenance_mapper=provenance_mapper,
         )
         result = pipeline.run_with_generation(
             query=request.query,
             mode=request.mode,
             use_reranker=request.use_reranker,
+            verify=request.verify_claims,
         )
     except (ImportError, ConnectionError, RuntimeError) as exc:
         raise HTTPException(

@@ -12,6 +12,8 @@ Usage in routers:
 """
 from __future__ import annotations
 
+from fastapi import Depends
+
 from src.decision.models import AdaptiveDecisionConfig
 from src.document_processing.metadata_manager import DocumentChunk, ProcessedDocument
 from src.evidence_evaluation.evidence_evaluator import EvidenceEvaluator
@@ -19,6 +21,8 @@ from src.evidence_sufficiency.esm_model import EvidenceSufficiencyModel
 from src.generation.answer_generator import AnswerGenerator
 from src.orchestration.pipeline import AdaptiveRAGPipeline
 from src.retrieval.hybrid_retriever import HybridRetriever
+from src.verification.claim_verifier import ClaimVerifier
+from src.verification.provenance_mapper import ProvenanceMapper
 
 
 class InMemoryDocumentStore:
@@ -106,15 +110,24 @@ def get_answer_generator() -> AnswerGenerator:
     return _answer_generator
 
 
+def get_provenance_mapper(
+    evaluator: EvidenceEvaluator = Depends(get_evidence_evaluator),
+) -> ProvenanceMapper:
+    """FastAPI dependency returning a ProvenanceMapper sharing the active NLI backend."""
+    return ProvenanceMapper(claim_verifier=ClaimVerifier(nli_backend=evaluator.nli_backend))
+
+
 def get_adaptive_pipeline() -> AdaptiveRAGPipeline:
     """FastAPI dependency building an AdaptiveRAGPipeline from shared components."""
     global _adaptive_config
     if _adaptive_config is None:
         _adaptive_config = AdaptiveDecisionConfig()
+    evaluator = get_evidence_evaluator()
     return AdaptiveRAGPipeline(
         retriever=get_hybrid_retriever(),
-        evaluator=get_evidence_evaluator(),
+        evaluator=evaluator,
         esm_model=get_esm_model(),
         decision_config=_adaptive_config,
         answer_generator=get_answer_generator(),
+        provenance_mapper=get_provenance_mapper(evaluator),
     )

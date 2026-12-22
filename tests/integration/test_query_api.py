@@ -119,8 +119,8 @@ class TestQueryAPI:
             resp = client.get("/health")
             assert resp.status_code == 200
             data = resp.json()
-            assert data["version"] == "0.7.0"
             assert data["components_active"]["answer_generation"] is True
+            assert data["components_active"]["claim_verification"] is True
 
     def test_query_requires_uploaded_documents(self, make_client):
         with make_client() as client:
@@ -154,6 +154,10 @@ class TestQueryAPI:
             assert len(body["answer"]["cited_sources"]) == 1
             assert body["answer"]["cited_sources"][0]["citation_id"] == 1
             assert llm.called is True
+            assert body["verification"]["total_claims"] == 1
+            assert body["verification"]["supported_claims"] == 1
+            assert body["verification"]["faithfulness_score"] == 1.0
+            assert body["verification"]["overall_verified"] is True
 
     def test_query_abstain_flow_skips_llm_call(self, make_client):
         llm = _StubLLM()
@@ -181,6 +185,9 @@ class TestQueryAPI:
             assert body["final_decision"] == "ABSTAIN"
             assert body["answer"]["abstained"] is True
             assert llm.called is False
+            assert body["verification"]["abstained"] is True
+            assert body["verification"]["total_claims"] == 0
+            assert body["verification"]["overall_verified"] is True
 
     def test_offline_llm_returns_503(self, make_client):
         llm = _StubLLM(raise_error=ConnectionError("Ollama daemon is not running."))

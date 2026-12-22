@@ -141,6 +141,18 @@ class TestEntailmentAndContradiction:
             default_query_hypothesis("What is RAG?")
             == "This passage provides information to answer: What is RAG."
         )
+        assert (
+            default_query_hypothesis("What nationality was the director of Inception?")
+            == "The nationality of the director of Inception was stated."
+        )
+        assert (
+            default_query_hypothesis("When was Alpha Research Lab founded?")
+            == "Alpha Research Lab was founded."
+        )
+        assert (
+            default_query_hypothesis("Who directed Inception?")
+            == "It is known who directed Inception."
+        )
         assert default_query_hypothesis("RAG improves grounding.") == "RAG improves grounding."
         assert default_query_hypothesis("RAG improves grounding") == "RAG improves grounding."
 
@@ -156,20 +168,38 @@ class TestEntailmentAndContradiction:
         assert probs[0].entailment == pytest.approx(0.85)
         assert scorer.score_passages("  ", [p1])[0].neutral == 1.0
 
-    def test_contradiction_detector_ignores_query_artifacts_by_default(self):
-        p1 = _make_passage("c1", "Founded in 1995.", doc_name="docA.pdf")
-        p2 = _make_passage("c2", "Founded in 2001.", doc_name="docB.pdf")
+    def test_score_collective_evaluates_combined_multihop_passages(self):
+        p1 = _make_passage("c1", "Christopher Nolan directed Inception.")
+        p2 = _make_passage("c2", "Christopher Nolan is British and American.")
+        hyp = default_query_hypothesis("What nationality was the director of Inception?")
+        combined = "Christopher Nolan directed Inception. Christopher Nolan is British and American."
+        backend = _StubNLIBackend({(combined, hyp): NLIProbs(0.94, 0.04, 0.02)})
+        scorer = EntailmentScorer(nli_backend=backend)
+        res = scorer.score_collective("What nationality was the director of Inception?", [p1, p2])
+        assert res.entailment == pytest.approx(0.94)
+
+    def test_contradiction_detector_ignores_query_artifacts_and_unrelated_pairs(self):
+        p1 = _make_passage("c1", "Alpha Lab was founded in 1995.", doc_name="docA.pdf")
+        p2 = _make_passage("c2", "Alpha Lab was founded in 2001.", doc_name="docB.pdf")
         p3 = _make_passage("c3", "Located in Zurich.", doc_name="docC.pdf")
 
         backend = _StubNLIBackend(
             {
-                ("Founded in 1995.", "Founded in 2001."): NLIProbs(0.05, 0.10, 0.85),
-                ("Founded in 2001.", "Founded in 1995."): NLIProbs(0.05, 0.15, 0.80),
+                ("Alpha Lab was founded in 1995.", "Alpha Lab was founded in 2001."): NLIProbs(
+                    0.05, 0.10, 0.85
+                ),
+                ("Alpha Lab was founded in 2001.", "Alpha Lab was founded in 1995."): NLIProbs(
+                    0.05, 0.15, 0.80
+                ),
+                ("Alpha Lab was founded in 1995.", "Located in Zurich."): NLIProbs(
+                    0.01, 0.01, 0.98
+                ),
             }
         )
         detector = ContradictionDetector(nli_backend=backend, conflict_threshold=0.50, max_passages=5)
 
-        # Even if raw query NLI gave 0.99 contradiction (interrogative artifact), p3 stays low
+        # Unrelated zero-overlap p3 is skipped safely instead of producing false NLI conflicts,
+        # and interrogative query NLI artifacts (0.98) are excluded by default.
         scores, conflicts = detector.detect(
             query="When founded?",
             passages=[p1, p2, p3],
@@ -178,10 +208,19 @@ class TestEntailmentAndContradiction:
 
         assert scores[0] == pytest.approx(0.85)
         assert scores[1] == pytest.approx(0.85)
-        assert scores[2] == pytest.approx(0.10)
+        assert scores[2] == pytest.approx(0.0)
         assert len(conflicts) == 1
         assert conflicts[0].chunk_id_a == "c1"
         assert conflicts[0].chunk_id_b == "c2"
+
+        # Low-relevance distractors are also filtered when relevance_scores are supplied
+        scores_rel, conflicts_rel = detector.detect(
+            query="When founded?",
+            passages=[p1, p2, p3],
+            relevance_scores=[0.90, 0.10, 0.80],
+        )
+        assert conflicts_rel == []
+        assert scores_rel == [0.0, 0.0, 0.0]
 
         # When explicitly enabled, query contradiction is included
         detector_with_query = ContradictionDetector(

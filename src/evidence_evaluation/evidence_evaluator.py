@@ -49,6 +49,7 @@ class EvidenceEvaluator:
         coverage_estimator: CoverageEstimator | None = None,
     ) -> None:
         shared_nli = nli_backend or DeBERTaNLIBackend()
+        self.nli_backend = shared_nli
         self.relevance_scorer = relevance_scorer or RelevanceScorer()
         self.entailment_scorer = entailment_scorer or EntailmentScorer(nli_backend=shared_nli)
         self.contradiction_detector = contradiction_detector or ContradictionDetector(
@@ -78,10 +79,16 @@ class EvidenceEvaluator:
 
         relevance_scores = self.relevance_scorer.score_passages(query, passages)
         nli_probs = self.entailment_scorer.score_passages(query, passages)
+        collective_entailment = (
+            self.entailment_scorer.score_collective(query, passages).entailment
+            if len(passages) >= 2
+            else 0.0
+        )
         contradiction_scores, conflicts = self.contradiction_detector.detect(
             query=query,
             passages=passages,
             query_nli_probs=nli_probs,
+            relevance_scores=relevance_scores,
         )
         reliability_results = [
             self.source_reliability_scorer.score_chunk(p.chunk) for p in passages
@@ -110,6 +117,7 @@ class EvidenceEvaluator:
             )
 
         n = len(passage_scores)
+        individual_max_ent = max(p.entailment for p in passage_scores)
         result = EvidenceEvaluationResult(
             query=query,
             passage_scores=passage_scores,
@@ -119,7 +127,7 @@ class EvidenceEvaluator:
             uncovered_aspects=coverage.uncovered_aspects,
             max_relevance=max(p.relevance for p in passage_scores),
             mean_relevance=sum(p.relevance for p in passage_scores) / n,
-            max_entailment=max(p.entailment for p in passage_scores),
+            max_entailment=max(individual_max_ent, collective_entailment),
             mean_entailment=sum(p.entailment for p in passage_scores) / n,
             max_contradiction=max(p.contradiction for p in passage_scores),
             mean_contradiction=sum(p.contradiction for p in passage_scores) / n,

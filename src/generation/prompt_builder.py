@@ -14,10 +14,11 @@ from src.retrieval.models import RetrievedPassage
 DEFAULT_SYSTEM_PROMPT = (
     "You are a reliability-oriented research assistant. Follow these rules strictly:\n"
     "1. Base every factual statement ONLY on the provided numbered evidence passages.\n"
-    "2. Cite supporting passages inline using square brackets like [1] or [1][2].\n"
-    "3. Do NOT invent names, dates, numbers, or facts from memory.\n"
-    "4. If part of the question is not supported by the passages, explicitly state "
-    "what is missing instead of guessing."
+    "2. Connect facts across passages directly when they share an entity "
+    "(e.g., if one passage names a person and another states their attribute, state both clearly).\n"
+    "3. Write short, direct factual sentences without meta-commentary about missing details.\n"
+    "4. Cite the exact supporting passage inline after each fact using [1] or [2].\n"
+    "5. Do NOT invent names, dates, numbers, or facts from outside the passages."
 )
 
 
@@ -80,8 +81,8 @@ class GroundedPromptBuilder:
             f"Question:\n{query.strip()}\n\n"
             f"Retrieved Evidence:\n{evidence_block}"
             f"{notes_block}\n\n"
-            "Write a concise, factual answer using ONLY the evidence above. "
-            "Combine facts across numbered passages when needed, and cite every claim "
-            "with its exact passage number such as [1] or [2]."
+            "Answer the question directly using short factual sentences built ONLY from "
+            "the passages above. Combine complementary facts across numbered passages and "
+            "place the matching citation tag (such as [1] or [2]) right after each fact."
         )
         return self.system_prompt, user_prompt, source_refs

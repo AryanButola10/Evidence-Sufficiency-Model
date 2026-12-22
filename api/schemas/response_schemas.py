@@ -259,6 +259,64 @@ class GeneratedAnswerResponse(BaseModel):
     total_tokens: int = 0
 
 
+class ClaimEvidenceMatchResponse(BaseModel):
+    citation_id: int
+    chunk_id: str
+    document_id: str
+    document_name: str
+    page_number: int | None
+    snippet: str
+    entailment_score: float
+    neutral_score: float
+    contradiction_score: float
+    was_cited: bool
+    supports_claim: bool
+    contradicts_claim: bool
+
+
+class VerifiedClaimResponse(BaseModel):
+    claim_id: int
+    claim_text: str
+    label: str
+    confidence: float
+    entailment_score: float
+    contradiction_score: float
+    cited_ids: list[int]
+    citation_valid: bool
+    supporting_sources: list[ClaimEvidenceMatchResponse]
+    contradicting_sources: list[ClaimEvidenceMatchResponse]
+    best_source: ClaimEvidenceMatchResponse | None = None
+
+
+class ProvenanceEntryResponse(BaseModel):
+    claim_id: int
+    claim_text: str
+    label: str
+    cited_ids: list[int]
+    verified_citation_ids: list[int]
+    missing_citations: list[int]
+    suggested_citations: list[int]
+    sources: list[ClaimEvidenceMatchResponse]
+
+
+class VerificationResultResponse(BaseModel):
+    """Response returned by Phase 8 claim-level verification & provenance."""
+    query: str
+    abstained: bool
+    claims: list[VerifiedClaimResponse]
+    provenance: list[ProvenanceEntryResponse]
+    total_claims: int
+    supported_claims: int
+    contradicted_claims: int
+    insufficient_claims: int
+    faithfulness_score: float
+    hallucination_rate: float
+    citation_precision: float
+    overall_verified: bool
+    notes: list[str]
+
+
 class QueryResponse(AdaptiveDecisionResponse):
-    """Response returned by POST /api/query (Phases 3-7)."""
+    """Response returned by POST /api/query (Phases 3-8)."""
     answer: GeneratedAnswerResponse
+    verification: VerificationResultResponse | None = None
