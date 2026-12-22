@@ -12,9 +12,12 @@ Endpoints:
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from fastapi.responses import JSONResponse
 
-from api.dependencies import InMemoryDocumentStore, get_document_store
+from api.dependencies import (
+    InMemoryDocumentStore,
+    get_document_store,
+    get_hybrid_retriever,
+)
 from api.schemas.response_schemas import (
     ChunkListResponse,
     DocumentChunkResponse,
@@ -24,6 +27,7 @@ from api.schemas.response_schemas import (
 )
 from config import get_logger
 from src.document_processing.pdf_extractor import PDFExtractor
+from src.retrieval.hybrid_retriever import HybridRetriever
 
 logger = get_logger(__name__)
 
@@ -183,3 +187,38 @@ async def get_document_chunks(
             for chunk in doc.chunks
         ],
     )
+
+
+@router.delete(
+    "/{document_id}",
+    summary="Delete an uploaded document and re-sync retrieval indices",
+)
+async def delete_document(
+    document_id: str,
+    store: InMemoryDocumentStore = Depends(get_document_store),
+    retriever: HybridRetriever = Depends(get_hybrid_retriever),
+) -> dict:
+    """Remove a document from the in-memory store and rebuild retrieval indices."""
+    removed = store.delete_document(document_id)
+    if not removed:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Document '{document_id}' not found.",
+        )
+
+    retriever.clear()
+    remaining_chunks = store.get_all_chunks()
+    if remaining_chunks:
+        retriever.bm25.index_chunks(remaining_chunks)
+        try:
+            retriever.semantic.index_chunks(remaining_chunks)
+        except ImportError:
+            # Semantic optional if sentence-transformers/qdrant isn't loaded yet
+            pass
+
+    return {
+        "deleted": True,
+        "document_id": document_id,
+        "remaining_documents": store.total_documents,
+        "remaining_chunks": store.total_chunks,
+    }

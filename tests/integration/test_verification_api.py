@@ -74,7 +74,7 @@ class TestVerificationAPI:
         resp = client.get("/health")
         assert resp.status_code == 200
         data = resp.json()
-        assert data["version"] == "0.8.0"
+        assert data["status"] == "ok"
         assert data["components_active"]["claim_verification"] is True
 
     def test_verify_with_explicit_passages_flags_hallucination(self, client: TestClient):

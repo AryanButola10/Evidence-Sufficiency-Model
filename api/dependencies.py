@@ -42,6 +42,9 @@ class InMemoryDocumentStore:
     def get_document(self, document_id: str) -> ProcessedDocument | None:
         return self._documents.get(document_id)
 
+    def delete_document(self, document_id: str) -> bool:
+        return self._documents.pop(document_id, None) is not None
+
     def list_documents(self) -> list[ProcessedDocument]:
         return list(self._documents.values())
 

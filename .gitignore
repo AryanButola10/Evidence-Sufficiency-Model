@@ -15,8 +15,8 @@ var/
 sdist/
 develop-eggs/
 .installed.cfg
-lib/
-lib64/
+/lib/
+/lib64/
 *.manifest
 *.spec
 pip-log.txt
@@ -80,6 +80,8 @@ out/
 frontend/.env
 frontend/.env.local
 frontend/.env.production
+*.tsbuildinfo
+next-env.d.ts
 
 # ============================================================
 # macOS

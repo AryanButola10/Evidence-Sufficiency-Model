@@ -52,7 +52,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 model=settings.ollama_dev_model if settings.llm_provider == "ollama"
                 else settings.groq_model)
     logger.info("API: http://{host}:{port}", host=settings.api_host, port=settings.api_port)
-    logger.info("Phase: 8 — Claim-Level Verification & Provenance active")
+    logger.info("Phase: 9 — FastAPI + Next.js Frontend Integration active")
 
     # Validate LLM config (raises ValueError if misconfigured)
     try:
@@ -121,8 +121,8 @@ async def health_check() -> dict:
     """
     return {
         "status": "ok",
-        "version": "0.8.0",
-        "phase": "Phase 8 — Claim-Level Verification & Provenance",
+        "version": "0.9.0",
+        "phase": "Phase 9 — FastAPI + Next.js Frontend Integration",
         "llm_provider": settings.llm_provider,
         "active_model": (
             settings.ollama_dev_model

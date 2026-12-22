@@ -10,8 +10,18 @@ import fitz
 import pytest
 from fastapi.testclient import TestClient
 
-from api.dependencies import InMemoryDocumentStore, get_document_store
+from api.dependencies import (
+    InMemoryDocumentStore,
+    get_document_store,
+    get_hybrid_retriever,
+)
 from api.main import app
+from src.retrieval.hybrid_retriever import HybridRetriever
+from tests.integration.test_retrieval_api import (
+    _InMemoryBM25Stub,
+    _InMemorySemanticStub,
+    _StubReranker,
+)
 
 
 def _build_sample_pdf(num_sentences: int = 12) -> bytes:
@@ -32,7 +42,13 @@ def _build_sample_pdf(num_sentences: int = 12) -> bytes:
 @pytest.fixture
 def client():
     fresh_store = InMemoryDocumentStore()
+    fresh_retriever = HybridRetriever(
+        bm25_retriever=_InMemoryBM25Stub(),  # type: ignore[arg-type]
+        semantic_retriever=_InMemorySemanticStub(),  # type: ignore[arg-type]
+        reranker=_StubReranker(),
+    )
     app.dependency_overrides[get_document_store] = lambda: fresh_store
+    app.dependency_overrides[get_hybrid_retriever] = lambda: fresh_retriever
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
@@ -114,3 +130,21 @@ class TestDocumentsAPI:
     def test_get_chunks_unknown_document_returns_404(self, client: TestClient):
         resp = client.get("/api/documents/non-existent-id/chunks")
         assert resp.status_code == 404
+
+    def test_delete_document_clears_store_and_handles_missing_id(self, client: TestClient):
+        assert client.delete("/api/documents/missing-doc").status_code == 404
+
+        upload_resp = client.post(
+            "/api/documents/upload",
+            files={"file": ("sample.pdf", _build_sample_pdf(), "application/pdf")},
+        )
+        assert upload_resp.status_code == 201
+        doc_id = upload_resp.json()["document_id"]
+
+        del_resp = client.delete(f"/api/documents/{doc_id}")
+        assert del_resp.status_code == 200
+        body = del_resp.json()
+        assert body["deleted"] is True
+        assert body["remaining_documents"] == 0
+
+        assert client.get("/api/documents").json()["total_documents"] == 0
