@@ -6,6 +6,7 @@ import type { EvidenceEvaluation, PassageEvidenceScore, RetrievedPassage } from 
 interface RetrievedEvidencePanelProps {
   passages: RetrievedPassage[];
   evaluation: EvidenceEvaluation;
+  highlightedCitationId?: number | null;
 }
 
 function tierBadge(tier: string) {
@@ -17,6 +18,7 @@ function tierBadge(tier: string) {
 export function RetrievedEvidencePanel({
   passages,
   evaluation,
+  highlightedCitationId,
 }: RetrievedEvidencePanelProps) {
   const scoreMap = new Map<string, PassageEvidenceScore>();
   for (const ps of evaluation.passage_scores) {
@@ -60,8 +62,21 @@ export function RetrievedEvidencePanel({
           {passages.map((p, idx) => {
             const citId = idx + 1;
             const ev = scoreMap.get(p.chunk.chunk_id);
+            const isHighlighted = highlightedCitationId === citId;
             return (
-              <div key={p.chunk.chunk_id} className="doc-item">
+              <div
+                key={p.chunk.chunk_id}
+                id={`passage-ref-${citId}`}
+                className="doc-item"
+                style={
+                  isHighlighted
+                    ? {
+                        borderColor: "#6366f1",
+                        boxShadow: "0 0 0 2px rgba(99, 102, 241, 0.35)",
+                      }
+                    : undefined
+                }
+              >
                 <div className="row-wrap" style={{ justifyContent: "space-between" }}>
                   <div className="row-wrap">
                     <span className="cit-chip">[{citId}]</span>

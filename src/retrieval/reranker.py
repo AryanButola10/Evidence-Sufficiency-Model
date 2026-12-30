@@ -68,6 +68,7 @@ class BGEReranker(BaseReranker):
             return self._model
 
         try:
+            import torch
             from sentence_transformers import CrossEncoder
         except ImportError as exc:
             raise ImportError(
@@ -81,7 +82,13 @@ class BGEReranker(BaseReranker):
             model=self.model_name,
             device=resolved_device,
         )
-        self._model = CrossEncoder(self.model_name, device=resolved_device)
+        # Disable CrossEncoder's built-in activation so predict() returns raw logits
+        # and _sigmoid() in rerank() applies a single logit-to-probability mapping.
+        self._model = CrossEncoder(
+            self.model_name,
+            device=resolved_device,
+            activation_fn=torch.nn.Identity(),
+        )
         return self._model
 
     def rerank(

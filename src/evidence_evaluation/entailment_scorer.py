@@ -18,6 +18,7 @@ import re
 from collections.abc import Callable
 
 from config import get_logger
+from src.evidence_evaluation.coverage_estimator import extract_query_aspects
 from src.evidence_evaluation.models import NLIProbs
 from src.evidence_evaluation.nli_backend import BaseNLIBackend, DeBERTaNLIBackend
 from src.retrieval.models import RetrievedPassage
@@ -84,6 +85,13 @@ def default_query_hypothesis(query: str) -> str:
         rest = m_who.group(1).strip()
         if rest:
             return f"It is known who {rest}."
+
+    # Pattern 4: Compound or natural WH queries with >=3 non-stopword aspects
+    # (e.g., "where did Aryan complete his internship and what was his timeline?")
+    aspects = extract_query_aspects(core)
+    if len(aspects) >= 3:
+        topic_phrase = " ".join(aspects)
+        return f"Information about {topic_phrase} is provided."
 
     # Safe fallback for open-ended queries like "What is RAG?" or short queries
     return f"This passage provides information to answer: {core}."

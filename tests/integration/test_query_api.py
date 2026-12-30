@@ -76,11 +76,11 @@ class _StubLLM(LLMProvider):
         )
 
 
-def _sample_pdf() -> bytes:
+def _sample_pdf(suffix: str = "") -> bytes:
     doc = fitz.open()
     page = doc.new_page()
     text = " ".join(
-        f"Sentence {i} explains how Evidence Sufficiency Modeling evaluates relevance and coverage."
+        f"Sentence {i}{suffix} explains how Evidence Sufficiency Modeling evaluates relevance and coverage."
         for i in range(1, 10)
     )
     page.insert_textbox(fitz.Rect(72, 72, 540, 720), text)
@@ -164,13 +164,14 @@ class TestQueryAPI:
         # High contradiction forces abstention
         nli = _StubNLI(entailment=0.05, contradiction=0.90)
         with make_client(nli=nli, llm=llm) as client:
-            assert (
-                client.post(
-                    "/api/documents/upload",
-                    files={"file": ("esm.pdf", _sample_pdf(), "application/pdf")},
-                ).status_code
-                == 201
-            )
+            for idx, fname in enumerate(("esm_a.pdf", "esm_b.pdf")):
+                assert (
+                    client.post(
+                        "/api/documents/upload",
+                        files={"file": (fname, _sample_pdf(f"_{idx}"), "application/pdf")},
+                    ).status_code
+                    == 201
+                )
 
             resp = client.post(
                 "/api/query",

@@ -10,7 +10,7 @@ import { QueryWorkspace } from "@/components/QueryWorkspace";
 import { RetrievedEvidencePanel } from "@/components/RetrievedEvidencePanel";
 import { SufficiencyDashboard } from "@/components/SufficiencyDashboard";
 import { SystemHeader, type ActiveTab } from "@/components/SystemHeader";
-import { checkHealth, listDocuments, runQuery } from "@/lib/api";
+import { ApiError, checkHealth, listDocuments, runQuery } from "@/lib/api";
 import type { DocumentListItem, HealthResponse, QueryRequest, QueryResponse } from "@/types/rag";
 
 export default function HomePage() {
@@ -39,6 +39,15 @@ export default function HomePage() {
   const [queryLoading, setQueryLoading] = useState(false);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [result, setResult] = useState<QueryResponse | null>(null);
+  const [highlightedCitationId, setHighlightedCitationId] = useState<number | null>(null);
+
+  function handleSelectCitation(citId: number) {
+    setHighlightedCitationId(citId);
+    const el = document.getElementById(`passage-ref-${citId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
 
   const refreshHealth = useCallback(async () => {
     setHealthLoading(true);
@@ -83,7 +92,11 @@ export default function HomePage() {
       };
       const res = await runQuery(payload);
       setResult(res);
+      setHighlightedCitationId(null);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 400) {
+        void refreshDocuments();
+      }
       setQueryError(err instanceof Error ? err.message : "Query execution failed.");
     } finally {
       setQueryLoading(false);
@@ -160,10 +173,12 @@ export default function HomePage() {
                       <AnswerAndVerificationPanel
                         answer={result.answer}
                         verification={result.verification}
+                        onSelectCitation={handleSelectCitation}
                       />
                       <RetrievedEvidencePanel
                         passages={result.selected_passages}
                         evaluation={result.final_evaluation}
+                        highlightedCitationId={highlightedCitationId}
                       />
                     </div>
                   </div>

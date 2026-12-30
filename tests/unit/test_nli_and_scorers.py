@@ -272,3 +272,16 @@ class TestSourceReliabilityAndCoverage:
         cov_full = estimator.evaluate(query, [p1, p2])
         assert cov_full.collective_coverage == pytest.approx(1.0)
         assert cov_full.uncovered_aspects == []
+
+    def test_coverage_handles_pronouns_stems_and_temporal_cues(self):
+        estimator = CoverageEstimator()
+        resume_chunk = _make_passage(
+            "r1",
+            "Aryan Butola served as a Software Engineering Intern at TechNova (May 2025 - July 2025).",
+        )
+        query = "Where did Aryan do his internship and what was his timeline?"
+        cov = estimator.evaluate(query, [resume_chunk])
+
+        assert "his" not in cov.query_aspects
+        assert cov.collective_coverage == pytest.approx(1.0)
+        assert cov.uncovered_aspects == []

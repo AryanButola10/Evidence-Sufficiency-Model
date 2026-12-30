@@ -69,3 +69,15 @@ class TestSplitIntoSentences:
     def test_single_sentence_without_split_punctuation_returns_single_item(self):
         text = "Heading or fragment without ending punctuation"
         assert split_into_sentences(text) == [text]
+
+    def test_splits_bullet_lines_and_blank_line_paragraphs(self):
+        text = (
+            "EXPERIENCE\n\n"
+            "- Software Engineering Intern at TechNova (May 2025 - July 2025)\n"
+            "- Built FastAPI RAG pipelines"
+        )
+        parts = split_into_sentences(text)
+        assert len(parts) == 3
+        assert parts[0] == "EXPERIENCE"
+        assert "TechNova" in parts[1]
+        assert "FastAPI" in parts[2]

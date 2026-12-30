@@ -36,13 +36,11 @@ Configuration (all defaults from settings in Phase 5+):
 """
 from __future__ import annotations
 
-import uuid
 from dataclasses import dataclass
-from typing import Optional
 
 from config import get_logger
 from src.document_processing.metadata_manager import DocumentChunk
-from src.document_processing.text_cleaner import split_into_sentences, normalize_whitespace
+from src.document_processing.text_cleaner import split_into_sentences
 
 logger = get_logger(__name__)
 
@@ -73,7 +71,7 @@ class SentenceAwareChunker:
         )
     """
 
-    def __init__(self, config: Optional[ChunkingConfig] = None) -> None:
+    def __init__(self, config: ChunkingConfig | None = None) -> None:
         self.config = config or ChunkingConfig()
         logger.debug(
             "SentenceAwareChunker initialized — "
@@ -88,9 +86,9 @@ class SentenceAwareChunker:
         text: str,
         document_id: str,
         document_name: str,
-        page_number: Optional[int] = None,
+        page_number: int | None = None,
         char_offset: int = 0,
-        source_metadata: Optional[dict] = None,
+        source_metadata: dict | None = None,
         existing_chunk_count: int = 0,
     ) -> list[DocumentChunk]:
         """
@@ -174,6 +172,9 @@ class SentenceAwareChunker:
                 chunks.append(chunk)
                 chunk_index += 1
 
+            if current_sentence >= len(sentences):
+                break
+
             # --- Advance window with overlap ---
             # Roll back from current_sentence until we've shed overlap_size words
             words_to_shed = chunk_word_count - self.config.overlap_size
@@ -206,7 +207,7 @@ class SentenceAwareChunker:
         pages: list[tuple[int, str]],
         document_id: str,
         document_name: str,
-        source_metadata: Optional[dict] = None,
+        source_metadata: dict | None = None,
     ) -> list[DocumentChunk]:
         """
         Chunk a list of (page_number, page_text) tuples.

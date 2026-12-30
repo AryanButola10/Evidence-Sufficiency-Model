@@ -21,15 +21,32 @@ from src.retrieval.bm25_retriever import tokenize
 from src.retrieval.models import RetrievedPassage
 
 _STOPWORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "been", "being", "by", "can",
-    "could", "did", "do", "does", "for", "from", "had", "has", "have", "how",
-    "in", "into", "is", "it", "its", "may", "might", "must", "of", "on", "or",
-    "should", "that", "the", "their", "them", "there", "these", "they", "this",
-    "those", "to", "was", "were", "what", "when", "where", "which", "who",
-    "whom", "whose", "why", "will", "with", "would",
+    "a", "about", "an", "and", "are", "as", "at", "be", "been", "being", "by", "can",
+    "could", "describe", "detail", "details", "did", "do", "does", "explain", "for",
+    "from", "give", "had", "has", "have", "he", "her", "hers", "him", "his", "how",
+    "in", "into", "is", "it", "its", "list", "may", "me", "might", "mine", "must",
+    "my", "of", "on", "or", "our", "ours", "please", "she", "should", "show", "tell",
+    "that", "the", "their", "them", "there", "these", "they", "this", "those", "to",
+    "was", "were", "what", "when", "where", "which", "who", "whom", "whose", "why",
+    "will", "with", "would", "your", "yours",
 }
 
 _ENTITY_PHRASE_RE = re.compile(r"\b(?:[A-Z][a-zA-Z0-9-]+(?:\s+[A-Z][a-zA-Z0-9-]+)+)\b")
+_TEMPORAL_ASPECTS = {"timeline", "timelines", "duration", "period", "dates", "timeframe"}
+_TEMPORAL_EVIDENCE_RE = re.compile(
+    r"\b(?:(?:19|20)\d{2}|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
+    r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|"
+    r"dec(?:ember)?|months?|weeks?|years?)\b",
+    re.IGNORECASE,
+)
+
+
+def _stem_token(tok: str) -> str:
+    """Lightweight suffix stripper for common English inflections without external deps."""
+    for suffix in ("ships", "ship", "ation", "ments", "ment", "ing", "ed", "es", "er", "or", "s"):
+        if len(tok) > len(suffix) + 3 and tok.endswith(suffix):
+            return tok[: -len(suffix)]
+    return tok
 
 
 @dataclass
@@ -100,8 +117,11 @@ class CoverageEstimator:
         all_covered: set[str] = set()
 
         for passage in passages:
-            normalized_text = " ".join(tokenize(passage.chunk.text))
+            raw_text = passage.chunk.text
+            normalized_text = " ".join(tokenize(raw_text))
             token_set = set(normalized_text.split())
+            stemmed_tokens = {_stem_token(t) for t in token_set}
+            has_temporal_cue = bool(_TEMPORAL_EVIDENCE_RE.search(raw_text))
 
             matched: list[str] = []
             for aspect in aspects:
@@ -109,7 +129,11 @@ class CoverageEstimator:
                     # Multi-word phrase check on normalized token stream
                     if f" {aspect} " in f" {normalized_text} ":
                         matched.append(aspect)
-                elif aspect in token_set:
+                elif (
+                    aspect in token_set
+                    or _stem_token(aspect) in stemmed_tokens
+                    or (aspect in _TEMPORAL_ASPECTS and has_temporal_cue)
+                ):
                     matched.append(aspect)
 
             all_covered.update(matched)

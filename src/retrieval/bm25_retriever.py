@@ -124,6 +124,18 @@ class BM25Retriever:
             for idx, score in enumerate(scores)
             if score > 0.0 and self._chunks[idx].chunk_id not in excluded
         ]
+
+        # BM25Okapi produces <= 0 IDF on tiny 1-2 chunk corpora (when terms appear in >= N/2 docs).
+        # Fall back to normalized query-term overlap so single-PDF uploads still surface matches.
+        if not scored_indices and len(self._chunks) <= 2:
+            q_set = set(query_tokens)
+            for idx, doc_tokens in enumerate(self._tokenized_corpus):
+                if self._chunks[idx].chunk_id in excluded:
+                    continue
+                overlap = len(q_set & set(doc_tokens))
+                if overlap > 0:
+                    scored_indices.append((idx, overlap / len(q_set)))
+
         scored_indices.sort(key=lambda item: item[1], reverse=True)
 
         results: list[RetrievedPassage] = []

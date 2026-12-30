@@ -61,6 +61,11 @@ export function SufficiencyDashboard({
           <div className="small" style={{ opacity: 0.9, marginTop: "0.2rem" }}>
             <strong>Stop Reason:</strong> {stopReason}
           </div>
+          {finalDecision !== "ANSWER" && esm.assessment.weaknesses.length > 0 && (
+            <div className="small" style={{ opacity: 0.92, marginTop: "0.35rem" }}>
+              <strong>Signal Bottlenecks:</strong> {esm.assessment.weaknesses.join(" • ")}
+            </div>
+          )}
         </div>
         {esm.assessment.conflict_override_applied && (
           <span className="badge red">

@@ -70,6 +70,18 @@ class TestBM25Retriever:
         bm25.clear()
         assert bm25.total_chunks == 0
 
+    def test_single_chunk_corpus_still_retrieves_matching_query(self):
+        bm25 = BM25Retriever()
+        single = DocumentChunk.create(
+            "doc-single", "resume.pdf", 0, "Aryan worked as a Software Engineering Intern in 2025."
+        )
+        bm25.index_chunks([single])
+
+        hits = bm25.retrieve("Where did Aryan work as an intern?", top_k=2)
+        assert len(hits) == 1
+        assert hits[0].chunk.chunk_id == single.chunk_id
+        assert hits[0].bm25_score > 0
+
 
 class TestSemanticRetrieverQdrant:
     """Tests for SemanticRetriever with QdrantClient(':memory:')."""

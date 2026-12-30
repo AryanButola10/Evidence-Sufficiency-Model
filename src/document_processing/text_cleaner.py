@@ -24,7 +24,6 @@ from __future__ import annotations
 import re
 import unicodedata
 
-
 # ---------------------------------------------------------------------------
 # Ligature map — PDF fonts often encode ligatures as single characters
 # that break tokenization and NLI models
@@ -123,58 +122,55 @@ def normalize_whitespace(text: str) -> str:
 
 def split_into_sentences(text: str) -> list[str]:
     """
-    Split text into sentences using punctuation boundaries.
+    Split text into sentences using punctuation and structural line boundaries.
 
-    This is a lightweight sentence splitter — no NLTK or spaCy required.
-    It handles common cases:
-        - Period, exclamation, question mark followed by space and capital
-        - Abbreviations are partially handled (Mr., Dr., etc. won't split)
-
-    Why we do this here (not in chunker):
-        The chunker needs sentences as atomic units. This function
-        provides the boundary detection, so the chunker never cuts
-        a sentence in half.
-
-    Args:
-        text: Cleaned text string (single paragraph or multi-paragraph).
-
-    Returns:
-        List of sentence strings, stripped of leading/trailing whitespace.
+    Preserves paragraph breaks (`\\n\\n`) and bullet-list lines (`• `, `- `, `* `)
+    so resumes, tables, and structured PDFs without dense periods do not collapse
+    into a single oversized chunk, while still joining soft-wrapped prose lines.
     """
-    # Normalize to single-line for sentence splitting
-    flat = normalize_whitespace(text)
-
-    if not flat:
+    if not text or not text.strip():
         return []
 
-    # Sentence boundary detection — two-pass approach:
-    # Pass 1: Temporarily replace periods in known abbreviations
-    #         so they don't trigger false sentence splits.
-    # Pass 2: Split on remaining sentence boundaries.
-
-    # Common abbreviations whose trailing period should NOT end a sentence
-    _ABBREVS = [
+    abbrevs = (
         "Mr", "Mrs", "Ms", "Dr", "Prof", "Sr", "Jr",
         "vs", "etc", "Fig", "Eq", "Vol", "No", "pp",
         "al", "et", "e.g", "i.e",
-    ]
+    )
+    bullet_line_re = re.compile(r"^\s*(?:[•\-\*▪◦▸]|\d+[.)])\s+")
 
-    # Protect abbreviations: replace "Mr." with "Mr<DOT>"
-    protected = flat
-    for abbr in _ABBREVS:
-        protected = protected.replace(f"{abbr}.", f"{abbr}<DOT>")
+    # Split into structural blocks on blank lines or bullet-prefixed lines
+    blocks: list[str] = []
+    current_lines: list[str] = []
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped:
+            if current_lines:
+                blocks.append(" ".join(current_lines))
+                current_lines = []
+            continue
+        if bullet_line_re.match(raw_line) and current_lines:
+            blocks.append(" ".join(current_lines))
+            current_lines = [stripped]
+            continue
+        current_lines.append(stripped)
+    if current_lines:
+        blocks.append(" ".join(current_lines))
 
-    # Also protect decimal numbers: "3.14" → "3<DOT>14"
-    protected = re.sub(r"(\d+)\.(\d+)", r"\1<DOT>\2", protected)
+    sentences: list[str] = []
+    for block in blocks:
+        flat = normalize_whitespace(block)
+        if not flat:
+            continue
 
-    # Split on sentence-ending punctuation followed by whitespace + capital
-    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z\"])", protected)
+        protected = flat
+        for abbr in abbrevs:
+            protected = protected.replace(f"{abbr}.", f"{abbr}<DOT>")
+        protected = re.sub(r"(\d+)\.(\d+)", r"\1<DOT>\2", protected)
 
-    # Restore protected dots
-    sentences = [p.replace("<DOT>", ".").strip() for p in parts if p.strip()]
-
-    # Fallback: if splitting produced nothing useful, treat whole text as one sentence
-    if not sentences:
-        return [flat]
+        parts = re.split(r"(?<=[.!?])\s+(?=[A-Z\"])", protected)
+        for part in parts:
+            restored = part.replace("<DOT>", ".").strip()
+            if restored:
+                sentences.append(restored)
 
     return sentences

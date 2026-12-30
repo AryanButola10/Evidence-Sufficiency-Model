@@ -6,16 +6,29 @@ import type { GeneratedAnswer, ProvenanceEntry, VerificationResult, VerifiedClai
 interface AnswerAndVerificationPanelProps {
   answer: GeneratedAnswer;
   verification: VerificationResult | null;
+  onSelectCitation?: (citationId: number) => void;
 }
 
-function renderTextWithCitations(text: string) {
+function renderTextWithCitations(
+  text: string,
+  onSelectCitation?: (citationId: number) => void
+) {
   const parts = text.split(/(\[\d+(?:\s*,\s*\d+)*\])/g);
   return parts.map((part, idx) => {
-    if (/^\[\d+(?:\s*,\s*\d+)*\]$/.test(part)) {
+    const match = part.match(/^\[(\d+(?:\s*,\s*\d+)*)\]$/);
+    if (match) {
+      const firstId = Number(match[1].split(",")[0].trim());
       return (
-        <span key={idx} className="cit-chip">
+        <button
+          key={idx}
+          type="button"
+          className="cit-chip"
+          style={{ cursor: onSelectCitation ? "pointer" : "default" }}
+          onClick={() => onSelectCitation?.(firstId)}
+          title={`Jump to reference passage [${firstId}]`}
+        >
           {part}
-        </span>
+        </button>
       );
     }
     return <span key={idx}>{part}</span>;
@@ -31,6 +44,7 @@ function claimBadge(label: string) {
 export function AnswerAndVerificationPanel({
   answer,
   verification,
+  onSelectCitation,
 }: AnswerAndVerificationPanelProps) {
   const provenanceByClaim = new Map<number, ProvenanceEntry>();
   for (const entry of verification?.provenance ?? []) {
@@ -65,7 +79,7 @@ export function AnswerAndVerificationPanel({
             lineHeight: 1.65,
           }}
         >
-          <div>{renderTextWithCitations(answer.answer_text)}</div>
+          <div>{renderTextWithCitations(answer.answer_text, onSelectCitation)}</div>
         </div>
 
         {answer.invalid_citation_ids.length > 0 && (
