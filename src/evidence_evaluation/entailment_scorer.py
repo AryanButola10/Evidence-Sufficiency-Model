@@ -49,7 +49,7 @@ def default_query_hypothesis(query: str) -> str:
     was stated.") lets DeBERTa-v3 evaluate both single-passage and combined
     multi-hop entailment accurately without interrogative syntax artifacts.
     """
-    cleaned = query.strip()
+    cleaned = query.strip().strip("\"'“”‘’").strip()
     if not cleaned:
         return ""
     if not cleaned.endswith("?"):
@@ -141,11 +141,15 @@ class EntailmentScorer:
         if not passages or not query or not query.strip():
             return NLIProbs(entailment=0.0, neutral=1.0, contradiction=0.0)
 
-        combined_premise = " ".join(
-            p.chunk.text.strip() for p in passages[:max_passages] if p.chunk.text.strip()
-        )
-        if not combined_premise:
+        selected = [p.chunk.text.strip() for p in passages[:max_passages] if p.chunk.text.strip()]
+        if not selected:
             return NLIProbs(entailment=0.0, neutral=1.0, contradiction=0.0)
+
+        # Keep combined premise within ~360 words (~470 tokens) so DeBERTa-v3's 512-token
+        # limit never silently truncates later hops (Passages 2..K).
+        per_passage_budget = max(60, 360 // len(selected))
+        snippets = [" ".join(text.split()[:per_passage_budget]) for text in selected]
+        combined_premise = " ".join(snippets)
 
         hypothesis = self.hypothesis_formatter(query)
         prob = self.nli_backend.predict_pair(combined_premise, hypothesis)

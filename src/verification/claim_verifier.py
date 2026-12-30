@@ -10,6 +10,7 @@ when wired together so DeBERTa-v3 is only loaded once in memory).
 from __future__ import annotations
 
 from config import get_logger
+from src.document_processing.text_cleaner import split_into_sentences
 from src.evidence_evaluation.nli_backend import BaseNLIBackend, DeBERTaNLIBackend
 from src.retrieval.models import RetrievedPassage
 from src.verification.models import (
@@ -48,6 +49,26 @@ class ClaimVerifier:
             return clean
         return clean[: self.snippet_chars - 1].rstrip() + "…"
 
+    @staticmethod
+    def _passage_windows(text: str, window_size: int = 2) -> list[str]:
+        """
+        Split long multi-sentence passages into overlapping 2-sentence windows
+        so DeBERTa-v3 NLI (512-token limit) checks each claim without truncation
+        or dilution across unrelated paragraphs. Short passages stay unsplit.
+        """
+        sentences = split_into_sentences(text)
+        if len(sentences) <= 3:
+            return [text]
+        step = 1 if len(sentences) <= 10 else 2
+        windows = [
+            " ".join(sentences[i : i + window_size])
+            for i in range(0, len(sentences) - window_size + 1, step)
+        ]
+        # Ensure the final sentence is always covered when step == 2
+        if (len(sentences) - window_size) % step != 0:
+            windows.append(" ".join(sentences[-window_size:]))
+        return windows or [text]
+
     def verify_claims(
         self,
         claims: list[ExtractedClaim],
@@ -84,13 +105,31 @@ class ClaimVerifier:
                 for claim in claims
             ]
 
-        # Build flat (premise=passage, hypothesis=claim) matrix for one batched forward pass
-        pairs: list[tuple[str, str]] = [
-            (passage.chunk.text, claim.claim_text)
-            for claim in claims
-            for passage in passages
-        ]
+        passage_windows = [self._passage_windows(p.chunk.text) for p in passages]
+
+        # Build flat (premise=window, hypothesis=claim) matrix for one batched forward pass
+        pairs: list[tuple[str, str]] = []
+        pair_meta: list[tuple[int, int, str]] = []
+        for c_idx, claim in enumerate(claims):
+            for p_idx, windows in enumerate(passage_windows):
+                for win_text in windows:
+                    pairs.append((win_text, claim.claim_text))
+                    pair_meta.append((c_idx, p_idx, win_text))
+
         nli_scores = self.nli_backend.predict_pairs(pairs)
+
+        # Aggregate window-level NLI scores back to per-(claim, passage) best matches
+        best_ent_window: dict[tuple[int, int], tuple[str, object]] = {}
+        best_con_window: dict[tuple[int, int], tuple[str, object]] = {}
+        for (c_idx, p_idx, win_text), probs in zip(pair_meta, nli_scores):
+            key = (c_idx, p_idx)
+            if key not in best_ent_window or probs.entailment > best_ent_window[key][1].entailment:  # type: ignore[attr-defined]
+                best_ent_window[key] = (win_text, probs)
+            if (
+                key not in best_con_window
+                or probs.contradiction > best_con_window[key][1].contradiction  # type: ignore[attr-defined]
+            ):
+                best_con_window[key] = (win_text, probs)
 
         num_passages = len(passages)
         verified_claims: list[VerifiedClaim] = []
@@ -101,14 +140,18 @@ class ClaimVerifier:
 
             for p_idx, passage in enumerate(passages):
                 cit_id = p_idx + 1
-                probs = nli_scores[c_idx * num_passages + p_idx]
-                supports = (
-                    probs.entailment >= self.entailment_threshold
-                    and probs.entailment > probs.contradiction
-                )
-                contradicts = (
-                    probs.contradiction >= self.contradiction_threshold
-                    and probs.contradiction > probs.entailment
+                ent_win_text, ent_probs = best_ent_window[(c_idx, p_idx)]
+                con_win_text, con_probs = best_con_window[(c_idx, p_idx)]
+                ent_score = float(ent_probs.entailment)  # type: ignore[attr-defined]
+                ent_win_con = float(ent_probs.contradiction)  # type: ignore[attr-defined]
+                neu_score = float(ent_probs.neutral)  # type: ignore[attr-defined]
+                con_score = float(con_probs.contradiction)  # type: ignore[attr-defined]
+                con_win_ent = float(con_probs.entailment)  # type: ignore[attr-defined]
+
+                supports = ent_score >= self.entailment_threshold and ent_score > ent_win_con
+                contradicts = con_score >= self.contradiction_threshold and con_score > con_win_ent
+                matched_text = (
+                    con_win_text if contradicts and not supports else ent_win_text
                 )
                 matches.append(
                     ClaimEvidenceMatch(
@@ -117,10 +160,10 @@ class ClaimVerifier:
                         document_id=passage.chunk.document_id,
                         document_name=passage.chunk.document_name,
                         page_number=passage.chunk.page_number,
-                        snippet=self._make_snippet(passage.chunk.text),
-                        entailment_score=probs.entailment,
-                        neutral_score=probs.neutral,
-                        contradiction_score=probs.contradiction,
+                        snippet=self._make_snippet(matched_text),
+                        entailment_score=ent_score,
+                        neutral_score=neu_score,
+                        contradiction_score=con_score,
                         was_cited=(cit_id in cited_set),
                         supports_claim=supports,
                         contradicts_claim=contradicts,
@@ -143,11 +186,11 @@ class ClaimVerifier:
             max_ent = best_ent_match.entailment_score
             max_con = best_con_match.contradiction_score
 
+            cited_contradicted = any(
+                m.contradicts_claim and m.was_cited and not m.supports_claim for m in matches
+            )
             label: ClaimSupportLabel
-            if (
-                max_con >= self.contradiction_threshold
-                and max_con > max_ent
-            ):
+            if cited_contradicted or (not supporting and contradicting):
                 label = "CONTRADICTED"
                 confidence = max_con
                 best_source = best_con_match

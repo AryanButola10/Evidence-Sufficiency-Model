@@ -53,9 +53,9 @@ class ChunkingConfig:
     These are baseline values treated as experimental hypotheses.
     They will be tuned based on retrieval quality in Phase 3.
     """
-    chunk_size: int = 400       # Target words per chunk
-    overlap_size: int = 80      # Overlap words between chunks
-    min_chunk_size: int = 30    # Discard chunks smaller than this
+    chunk_size: int = 220       # Target words per chunk (~290 tokens, fits DeBERTa 512)
+    overlap_size: int = 45      # Overlap words between chunks
+    min_chunk_size: int = 25    # Discard chunks smaller than this
 
 
 class SentenceAwareChunker:

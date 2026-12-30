@@ -25,8 +25,8 @@ export default function HomePage() {
     "What nationality was the director of Inception?"
   );
   const [config, setConfig] = useState<Omit<QueryRequest, "query">>({
-    top_k: 5,
-    candidate_k: 15,
+    top_k: 3,
+    candidate_k: 10,
     max_iterations: 3,
     mode: "hybrid",
     use_reranker: true,

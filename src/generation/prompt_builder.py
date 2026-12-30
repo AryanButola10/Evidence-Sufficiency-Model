@@ -17,7 +17,8 @@ DEFAULT_SYSTEM_PROMPT = (
     "2. Connect facts across passages directly when they share an entity "
     "(e.g., if one passage names a person and another states their attribute, state both clearly).\n"
     "3. Write short, direct factual sentences without meta-commentary about missing details.\n"
-    "4. Cite the exact supporting passage inline after each fact using [1] or [2].\n"
+    "4. Cite the exact passage number where each fact appears (e.g. facts inside [1]...\n"
+    "   [/1] must be cited as [1], NOT [2]) immediately after the sentence.\n"
     "5. Do NOT invent names, dates, numbers, or facts from outside the passages."
 )
 
@@ -59,7 +60,11 @@ class GroundedPromptBuilder:
                     snippet=chunk.preview(160),
                 )
             )
-            blocks.append(f"[{idx}] Source: {chunk.document_name} ({page_str})\n{chunk.text.strip()}")
+            blocks.append(
+                f"[{idx}] Source: {chunk.document_name} ({page_str})\n"
+                f"{chunk.text.strip()}\n"
+                f"[/{idx}]"
+            )
 
         notes: list[str] = []
         if uncovered_aspects:
@@ -82,7 +87,7 @@ class GroundedPromptBuilder:
             f"Retrieved Evidence:\n{evidence_block}"
             f"{notes_block}\n\n"
             "Answer the question directly using short factual sentences built ONLY from "
-            "the passages above. Combine complementary facts across numbered passages and "
-            "place the matching citation tag (such as [1] or [2]) right after each fact."
+            "the passages above. Verify each bracketed citation matches the exact [1]..[K] "
+            "block containing that fact, and place it right after the sentence."
         )
         return self.system_prompt, user_prompt, source_refs

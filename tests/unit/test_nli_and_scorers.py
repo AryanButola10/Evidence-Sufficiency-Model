@@ -153,6 +153,10 @@ class TestEntailmentAndContradiction:
             default_query_hypothesis("Who directed Inception?")
             == "It is known who directed Inception."
         )
+        assert (
+            default_query_hypothesis('"Who directed Inception?"')
+            == "It is known who directed Inception."
+        )
         assert default_query_hypothesis("RAG improves grounding.") == "RAG improves grounding."
         assert default_query_hypothesis("RAG improves grounding") == "RAG improves grounding."
 

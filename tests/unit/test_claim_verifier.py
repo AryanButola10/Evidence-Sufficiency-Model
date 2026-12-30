@@ -102,3 +102,66 @@ class TestClaimVerifier:
         assert verified[0].label == "INSUFFICIENT"
         assert verified[0].citation_valid is False
         assert nli.calls == []
+
+    def test_long_passage_uses_sentence_windows_to_avoid_truncation(self):
+        long_text = (
+            "Title: RAG Paper Authors: Lewis et al. Facebook AI Research London. "
+            "Prior memory models were trained from scratch for extractive tasks. "
+            "Earlier neural retrievers had limited flexibility in open-domain QA. "
+            "We introduce RAG models combining parametric seq2seq and non-parametric memory. "
+            "The dense vector index is accessed using a pre-trained neural retriever."
+        )
+
+        class _WindowAwareNLI(BaseNLIBackend):
+            def predict_pairs(self, pairs: list[tuple[str, str]]) -> list[NLIProbs]:
+                out = []
+                for premise, _ in pairs:
+                    # Simulate long-passage dilution when whole wall of text is passed
+                    if "Title: RAG Paper" in premise and len(premise.split()) > 35:
+                        out.append(NLIProbs(entailment=0.25, neutral=0.70, contradiction=0.05))
+                    elif "parametric seq2seq" in premise:
+                        out.append(NLIProbs(entailment=0.96, neutral=0.03, contradiction=0.01))
+                    else:
+                        out.append(NLIProbs(entailment=0.10, neutral=0.85, contradiction=0.05))
+                return out
+
+        verifier = ClaimVerifier(nli_backend=_WindowAwareNLI())
+        claims = [
+            ExtractedClaim(
+                claim_id=1,
+                claim_text="RAG combines parametric seq2seq and non-parametric memory.",
+                cited_ids=[1],
+            )
+        ]
+        verified = verifier.verify_claims(claims, [_passage("rag.pdf", long_text, 0)])
+        assert verified[0].label == "SUPPORTED"
+        assert verified[0].entailment_score == pytest.approx(0.96)
+        assert verified[0].citation_valid is True
+        assert "parametric seq2seq" in verified[0].supporting_sources[0].snippet
+
+    def test_cited_supported_claim_is_not_overridden_by_other_paper_contrast(self):
+        class _TwoPaperNLI(BaseNLIBackend):
+            def predict_pairs(self, pairs: list[tuple[str, str]]) -> list[NLIProbs]:
+                out = []
+                for premise, _ in pairs:
+                    if "Lewis RAG" in premise:
+                        out.append(NLIProbs(entailment=0.94, neutral=0.05, contradiction=0.01))
+                    else:
+                        # Contrasting framing in a second paper must not turn cited [1] into CONTRADICTED
+                        out.append(NLIProbs(entailment=0.01, neutral=0.01, contradiction=0.98))
+                return out
+
+        verifier = ClaimVerifier(nli_backend=_TwoPaperNLI())
+        p1 = _passage("rag.pdf", "Lewis RAG combines parametric and non-parametric memory.", 0)
+        p2 = _passage("self_rag.pdf", "Unlike static RAG, Self-RAG reflects on tokens.", 1)
+        claim = ExtractedClaim(
+            claim_id=1,
+            claim_text="RAG combines parametric and non-parametric memory.",
+            cited_ids=[1],
+        )
+
+        verified = verifier.verify_claims([claim], [p1, p2])
+        assert verified[0].label == "SUPPORTED"
+        assert verified[0].citation_valid is True
+        assert [s.citation_id for s in verified[0].supporting_sources] == [1]
+        assert [s.citation_id for s in verified[0].contradicting_sources] == [2]

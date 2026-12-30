@@ -43,8 +43,9 @@ _TEMPORAL_EVIDENCE_RE = re.compile(
 
 def _stem_token(tok: str) -> str:
     """Lightweight suffix stripper for common English inflections without external deps."""
-    for suffix in ("ships", "ship", "ation", "ments", "ment", "ing", "ed", "es", "er", "or", "s"):
-        if len(tok) > len(suffix) + 3 and tok.endswith(suffix):
+    for suffix in ("ences", "ence", "ships", "ship", "ation", "ments", "ment", "ing", "ed", "es", "er", "or", "s"):
+        min_root = 5 if suffix in ("ence", "ences") else 3
+        if len(tok) > len(suffix) + min_root and tok.endswith(suffix):
             return tok[: -len(suffix)]
     return tok
 
