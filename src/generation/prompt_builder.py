@@ -17,8 +17,8 @@ DEFAULT_SYSTEM_PROMPT = (
     "2. Connect facts across passages directly when they share an entity "
     "(e.g., if one passage names a person and another states their attribute, state both clearly).\n"
     "3. Write short, direct factual sentences without meta-commentary about missing details.\n"
-    "4. Cite the exact passage number where each fact appears (e.g. facts inside [1]...\n"
-    "   [/1] must be cited as [1], NOT [2]) immediately after the sentence.\n"
+    "4. Put the exact matching citation tag inside EACH sentence right before the period\n"
+    "   (e.g. '...seq2seq model [1].'). Never put a separate citations list at the end.\n"
     "5. Do NOT invent names, dates, numbers, or facts from outside the passages."
 )
 
@@ -87,7 +87,7 @@ class GroundedPromptBuilder:
             f"Retrieved Evidence:\n{evidence_block}"
             f"{notes_block}\n\n"
             "Answer the question directly using short factual sentences built ONLY from "
-            "the passages above. Verify each bracketed citation matches the exact [1]..[K] "
-            "block containing that fact, and place it right after the sentence."
+            "the passages above. Put the matching [1]..[K] citation tag inside every sentence "
+            "right before the period (do not list citations at the end)."
         )
         return self.system_prompt, user_prompt, source_refs

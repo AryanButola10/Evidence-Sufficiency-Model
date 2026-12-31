@@ -100,3 +100,14 @@ class TestProvenanceMapper:
         assert res.provenance[1].suggested_citations == [2]
         # Claim 3 cited [2] falsely -> missing_citations == [2]
         assert res.provenance[2].missing_citations == [2]
+
+    def test_uncited_factual_claims_yield_zero_citation_precision(self):
+        mapper = ProvenanceMapper(claim_verifier=ClaimVerifier(nli_backend=_ProvenanceMockNLI()))
+        res = mapper.verify_text(
+            "Who directed Inception?",
+            "Inception was directed by Christopher Nolan.",
+            _passages(),
+        )
+        assert res.supported_claims == 1
+        assert res.citation_precision == pytest.approx(0.0)
+        assert 1 in res.provenance[0].suggested_citations

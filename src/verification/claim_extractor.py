@@ -57,7 +57,17 @@ _CLAUSE_VERB_RE = re.compile(
     r"\b(is|are|was|were|be|been|has|have|had|do|does|did|can|could|will|would|"
     r"may|might|holds|hold|won|wins|directed|directs|founded|created|built|"
     r"established|located|published|reported|showed|indicated|stated|contains|"
-    r"includes|produces|uses|evaluates|combines|requires|supports|contradicts)\b",
+    r"includes|produces|uses|evaluates|combines|requires|supports|contradicts|"
+    r"critiques|retrieves|generates|improves|compares|differs|relies|depends)\b",
+    re.IGNORECASE,
+)
+
+# Elliptical predicate endings (e.g., "whereas conventional RAG does not")
+# must not be split into context-free fragments that fail NLI in isolation.
+_ELLIPTICAL_END_RE = re.compile(
+    r"(?:\b(?:do|does|did|is|are|was|were|has|have|had|can|could|will|would|may|might|should|must)"
+    r"(?:\s+not)?|\b(?:don't|doesn't|didn't|isn't|aren't|wasn't|weren't|hasn't|haven't|hadn't|"
+    r"cannot|can't|couldn't|won't|wouldn't|shouldn't|mustn't))[.!?]?$",
     re.IGNORECASE,
 )
 
@@ -127,18 +137,30 @@ def _split_compound_clauses(sentence: str) -> list[str]:
 
     final_clauses: list[str] = []
     for seg in segments:
-        # Check for ", and " or citation before " and " (e.g., "... Paris [1] and ...")
-        match = re.search(r",\s+and\s+|(?<=\])\s+and\s+", seg)
+        # Check for ", and/whereas/while/but " or citation before conjunctions
+        match = re.search(
+            r",\s+(?:and|whereas|while|but)\s+|(?<=\])\s+(?:and|whereas|while|but)\s+",
+            seg,
+            re.IGNORECASE,
+        )
         if match:
+            sep_word = match.group(0).lower()
             left = seg[: match.start()].strip()
             right = seg[match.end() :].strip()
             left_clean = _clean_claim_text(left)
             right_clean = _clean_claim_text(right)
+            is_contrast_marker = "whereas" in sep_word or "while" in sep_word
             if (
                 len(left_clean.split()) >= 4
                 and len(right_clean.split()) >= 4
-                and _CLAUSE_VERB_RE.search(left_clean)
-                and _CLAUSE_VERB_RE.search(right_clean)
+                and not _ELLIPTICAL_END_RE.search(right_clean)
+                and (
+                    is_contrast_marker
+                    or (
+                        _CLAUSE_VERB_RE.search(left_clean)
+                        and _CLAUSE_VERB_RE.search(right_clean)
+                    )
+                )
             ):
                 final_clauses.extend([left, right])
                 continue
@@ -189,13 +211,20 @@ class ClaimExtractor:
         for sentence in sentences:
             sentence_cites = extract_citation_ids(sentence)
             clauses = _split_compound_clauses(sentence) if self.split_compound_clauses else [sentence]
+            shared_trailing_cites = (
+                sentence_cites
+                if len(clauses) > 1
+                and sentence_cites
+                and not any(extract_citation_ids(c) for c in clauses[:-1])
+                else []
+            )
 
             for clause in clauses:
                 clause_cites = extract_citation_ids(clause)
-                # Inherit sentence-level citations only when clause wasn't split
-                # or has no citations while sentence had a single shared trailing citation
-                effective_cites = clause_cites if clause_cites else (
-                    sentence_cites if len(clauses) == 1 else []
+                # Inherit sentence-level citations when unsplit, or when a trailing
+                # citation sits only at the end of a multi-clause sentence.
+                effective_cites = clause_cites or (
+                    sentence_cites if len(clauses) == 1 else shared_trailing_cites
                 )
                 claim_text = _clean_claim_text(clause)
                 if not claim_text or _META_ONLY_RE.match(claim_text):

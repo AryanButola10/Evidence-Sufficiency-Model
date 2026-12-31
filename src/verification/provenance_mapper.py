@@ -142,7 +142,10 @@ class ProvenanceMapper:
 
         total_cites = sum(len(p.cited_ids) for p in provenance)
         verified_cites = sum(len(p.verified_citation_ids) for p in provenance)
-        citation_precision = (verified_cites / total_cites) if total_cites > 0 else 1.0
+        if total_cites > 0:
+            citation_precision = verified_cites / total_cites
+        else:
+            citation_precision = 0.0 if total > 0 else 1.0
 
         if contradicted > 0:
             notes.append(f"{contradicted} claim(s) directly contradicted retrieved evidence.")

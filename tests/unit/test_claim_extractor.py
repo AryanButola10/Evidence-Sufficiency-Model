@@ -64,13 +64,38 @@ class TestClaimExtractor:
         )
         assert len(noun_claims) == 1
 
-        # SHOULD split two full independent clauses joined by ", and"
+        # SHOULD split two full independent clauses joined by ", and" or ", whereas"
         compound_claims = extractor.extract(
             "Inception was directed by Christopher Nolan [1], and he holds British citizenship [2]."
         )
         assert len(compound_claims) == 2
         assert compound_claims[0].cited_ids == [1]
         assert compound_claims[1].cited_ids == [2]
+
+        comp_claims = extractor.extract(
+            "Self-RAG critiques its output using reflection tokens [1], "
+            "whereas original RAG uses fixed passage retrieval [2]."
+        )
+        assert len(comp_claims) == 2
+        assert comp_claims[0].cited_ids == [1]
+        assert comp_claims[1].cited_ids == [2]
+
+        # Shared trailing citation applies to both halves when split
+        shared_cite_claims = extractor.extract(
+            "Self-RAG outputs a retrieval token on demand, "
+            "whereas original RAG retrieves a fixed set of passages [2]."
+        )
+        assert len(shared_cite_claims) == 2
+        assert shared_cite_claims[0].cited_ids == [2]
+        assert shared_cite_claims[1].cited_ids == [2]
+
+        # Elliptical contrast endings ("does not") must NOT become dangling fragments
+        elliptical_claims = extractor.extract(
+            "Self-RAG provides segment-level self-assessment citations, "
+            "whereas conventional RAG does not [2]."
+        )
+        assert len(elliptical_claims) == 1
+        assert elliptical_claims[0].cited_ids == [2]
 
     def test_handles_bullet_lists_and_deduplicates(self):
         extractor = ClaimExtractor()

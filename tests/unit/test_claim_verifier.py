@@ -165,3 +165,35 @@ class TestClaimVerifier:
         assert verified[0].citation_valid is True
         assert [s.citation_id for s in verified[0].supporting_sources] == [1]
         assert [s.citation_id for s in verified[0].contradicting_sources] == [2]
+
+    def test_supporting_passage_with_noisy_figure_window_is_not_marked_contradicting(self):
+        noisy_passage = (
+            "Figure 1 diagram: The Divine Comedy (x) Barack Obama was born in Hawaii. "
+            "Earlier approaches lacked parametric retrieval flexibility. "
+            "We build RAG models where parametric memory is a pre-trained seq2seq model. "
+            "The non-parametric memory is a dense vector index of Wikipedia."
+        )
+
+        class _NoisyFigureNLI(BaseNLIBackend):
+            def predict_pairs(self, pairs: list[tuple[str, str]]) -> list[NLIProbs]:
+                out = []
+                for premise, _ in pairs:
+                    if "Barack Obama" in premise:
+                        out.append(NLIProbs(entailment=0.00, neutral=0.01, contradiction=0.99))
+                    elif "seq2seq" in premise:
+                        out.append(NLIProbs(entailment=0.98, neutral=0.01, contradiction=0.01))
+                    else:
+                        out.append(NLIProbs(entailment=0.10, neutral=0.85, contradiction=0.05))
+                return out
+
+        verifier = ClaimVerifier(nli_backend=_NoisyFigureNLI())
+        claim = ExtractedClaim(
+            claim_id=1,
+            claim_text="RAG uses a pre-trained seq2seq model as parametric memory.",
+            cited_ids=[1],
+        )
+        verified = verifier.verify_claims([claim], [_passage("rag.pdf", noisy_passage, 0)])
+        assert verified[0].label == "SUPPORTED"
+        assert verified[0].contradicting_sources == []
+        assert verified[0].contradiction_score == pytest.approx(0.0)
+        assert [s.citation_id for s in verified[0].supporting_sources] == [1]

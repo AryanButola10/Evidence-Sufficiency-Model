@@ -149,9 +149,13 @@ class ClaimVerifier:
                 con_win_ent = float(con_probs.entailment)  # type: ignore[attr-defined]
 
                 supports = ent_score >= self.entailment_threshold and ent_score > ent_win_con
-                contradicts = con_score >= self.contradiction_threshold and con_score > con_win_ent
+                contradicts = (
+                    con_score >= self.contradiction_threshold
+                    and con_score > con_win_ent
+                    and not supports
+                )
                 matched_text = (
-                    con_win_text if contradicts and not supports else ent_win_text
+                    con_win_text if contradicts else ent_win_text
                 )
                 matches.append(
                     ClaimEvidenceMatch(
@@ -182,9 +186,13 @@ class ClaimVerifier:
             )
 
             best_ent_match = max(matches, key=lambda m: m.entailment_score)
-            best_con_match = max(matches, key=lambda m: m.contradiction_score)
+            non_supporting = [m for m in matches if not m.supports_claim]
+            best_con_match = max(
+                non_supporting or matches,
+                key=lambda m: m.contradiction_score,
+            )
             max_ent = best_ent_match.entailment_score
-            max_con = best_con_match.contradiction_score
+            max_con = best_con_match.contradiction_score if non_supporting else 0.0
 
             cited_contradicted = any(
                 m.contradicts_claim and m.was_cited and not m.supports_claim for m in matches
